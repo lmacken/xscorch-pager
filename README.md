@@ -4,7 +4,7 @@
 
 **Tanks. Wind. A shop full of nukes. And one Pager to pass around.** ☢️
 
-<img src="img/hero.gif" width="720" alt="xscorch on a WiFi Pineapple Pager: the title in flames, a tank takes aim along a dotted line and fires a nuke, ten tanks shell each other at once, a cluster bomb, and hills that are gone afterwards">
+<img src="img/hero.gif" width="720" alt="xscorch on a WiFi Pineapple Pager: the title in flames, a tank aims along a dotted line and fires a nuke, a ton of dirt buries a tank in a canyon, burning napalm fills the valleys between ridges, ten tanks shell each other at once, a cluster bomb, fire runs down a mountain, and a missile splits into five">
 
 **[🚀 Get playing](#-get-playing)** ·
 **[🎮 Buttons](#-buttons)** ·
@@ -44,9 +44,22 @@ all of it is in one small zip. 📦
 | | |
 |:---:|:---:|
 | ![The gun turns with a dotted line in front of it, fires, and a huge fireball takes a hill and a tank with it](img/nuke.gif)<br>🎯 Point. Power. Nuke. | ![Ten tanks in shields fire at the same time; fireballs eat the land until one stands on a thin pillar](img/ten.gif)<br>🎆 Ten tanks, all at once |
-| ![A shell bursts into a fountain of small bombs that go off together](img/funky.gif)<br>🎉 The Funky Bomb is funky | ![Nine warheads in a row come down over and over on a mountain that gets smaller](img/deathshead.gif)<br>💀 Death's Head: nine warheads each |
-| ![A fireball half as wide as the screen leaves two tanks hanging in the air](img/annihilator.gif)<br>🕳️ There was a valley here | ![Napalm burns on a slope, and the tank in it blows up](img/napalm.gif)<br>🔥 Napalm, extra crispy |
-| ![A tank that has lost the ground under it says: Such senseless violence! I don't understand it.](img/talk.gif)<br>💬 They have opinions | ![A ball of earth as high as a hill buries a tank](img/dirt.gif)<br>⛰️ A Ton of Dirt, delivered |
+| ![Hot Napalm fills a valley like a lake, burns, and the tanks in it are gone](img/lava.gif)<br>🌋 The floor is lava: Hot Napalm | ![A shell bursts into a fountain of small bombs that go off together](img/funky.gif)<br>🎉 The Funky Bomb is funky |
+| ![A missile splits into five at the top of its arc, and they dig a pit in the plains](img/mirv.gif)<br>🌠 MIRV: one goes up, five come down | ![Burning rain runs down the side of a mountain](img/rain.gif)<br>🌧️ Black Rain, with a chance of fire |
+| ![A ball of earth grows between the walls of a canyon until it has buried a tank](img/dirt.gif)<br>⛰️ A Ton of Dirt, delivered | ![A bomb goes off, hops on, goes off, hops on, and gets one tank after the other](img/leapfrog.gif)<br>🐸 Leap Frog: hop, boom, hop, boom |
+
+And when the ground goes, 💬 they have opinions:
+
+<div align="center">
+<img src="img/talk.gif" width="480" alt="A tank that has lost the ground under it says: Such senseless violence! I don't understand it.">
+</div>
+
+No two battlefields are the same. There are canyons, ridges, mountains, valleys, hillsides and
+plains, by night or at sunset, until you are done with them: 🗺️
+
+<div align="center">
+<img src="img/lands.png" width="720" alt="The six kinds of land: a canyon, ridges, a mountain, a valley, a hillside and plains">
+</div>
 
 And before every round, the best part: 🛒
 
@@ -142,7 +155,7 @@ There is a lot more to play with:
 | | |
 |---|---|
 | ⚔️ **Battle** | turns, who begins, how deadly the shop is, how big explosions are, how much tanks talk |
-| 🌍 **World** | seven landscapes, the sky, walls, gravity, wind, whether dirt and tanks fall |
+| 🌍 **World** | six kinds of land, the sky, walls, gravity, wind, whether dirt and tanks fall |
 | 💰 **Money** | what you begin with, interest, a weapons lottery, how shots are paid |
 | 🤖 **Computers** | whether they go after humans first (rude), how hard they think |
 | 📟 **Pager** | sound, vibration, the aiming line, and everything back to new |
