@@ -24,7 +24,7 @@ sgame/sexplosion.h     smaller steps
 sgame/sgame.c          the port's clock
 sgame/sinventory.c     an ability is lost with the last item that gives it, not the first
 sgame/sland.c          tanks do not get into each other
-sgame/sland.h          dirt falls in smaller steps; tanks do not slide, as ever
+sgame/sland.h          dirt falls in smaller steps
 sgame/slscape.c        a random land is never "none"; it links (as in Debian)
 sgame/slscape.h        the same
 sgame/sphoenix.c       spiders scatter as far as explosions are scaled

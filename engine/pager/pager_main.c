@@ -112,12 +112,12 @@ static int option(const char *name, const char *value)
 {
 	static const struct { const char *name; int which; } opts[] = {
 		{ "--seed", 0 }, { "--players", 1 }, { "--rounds", 2 }, { "--cash", 3 }, { "--arms", 4 }, { "--walls", 5 },
-		{ "--turns", 6 }, { "--land", 7 }, { "--blast", 8 }, { "--ai", 9 }, { "--talk", 11 }, { "--interleave", 12 },
+		{ "--turns", 6 }, { "--land", 7 }, { "--blast", 8 }, { "--ai", 9 }, { "--talk", 10 }, { "--interleave", 11 },
 	};
-	int i, v = atoi(value);
+	int i, v = atoi(value), n = sizeof(opts) / sizeof(*opts);
 
-	for (i = 0; i < (int)(sizeof(opts) / sizeof(*opts)) && strcmp(name, opts[i].name); i++) { }
-	switch (i) {
+	for (i = 0; i < n && strcmp(name, opts[i].name); i++) { }
+	switch (i < n ? opts[i].which : -1) {
 	case 0: srand(v); game_randomize(v); break;
 	case 1: game->numplayers = v < 2 ? 2 : v > SC_MAX_PLAYERS ? SC_MAX_PLAYERS : v; break;
 	case 2: game->numrounds = v; break;
@@ -134,8 +134,8 @@ static int option(const char *name, const char *value)
 			if (value) value++;
 		}
 		break;
-	case 11: game->options.talkprob = v; break;
-	case 12: game->options.interleave = v; break;
+	case 10: game->options.talkprob = v; break;
+	case 11: game->options.interleave = v; break;
 	default: return 0;
 	}
 	return 1;

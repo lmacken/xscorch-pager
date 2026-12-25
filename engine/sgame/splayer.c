@@ -150,7 +150,7 @@ void sc_player_init_turn(const sc_config *c, sc_player *p) {
       fprintf(stderr, "warning: Player %d is LEVITATING, cannot resolve   ** This is a bug **\n", p->index);
       fprintf(stderr, "warning: ** If there are any levitating tanks, well, this is the cause.\n");
    } /* levitation check */
-   if(sc_land_support(c, c->land, p->x, p->y, p->tank->radius, p->tank->shelfsize) != 0) {
+   if(!SC_PLAYER_IS_ALIVE(p) && sc_land_support(c, c->land, p->x, p->y, p->tank->radius, p->tank->shelfsize) != 0) {
       fprintf(stderr, "warning: Player %d is UNSTABLE, cannot resolve   ** This is a bug **\n", p->index);
       fprintf(stderr, "warning: ** If there are any levitating tanks, well, this is the cause.\n");
    } /* levitation check */
@@ -799,7 +799,10 @@ static bool _sc_player_drop(sc_config *c, sc_player *p, int falldist) {
 
       /* We've landed */
       /* Might be sliding on the slope at this point */
-      deltax = sc_land_support(c, c->land, p->x, p->y, p->tank->radius, p->tank->shelfsize);
+      /* (In xscorch 0.2.1 only a tank that is done for ever slid: for the others,
+         their own mirror image was in the way, see dy in sland.c's
+         _sc_land_passable_opponent. That is how the game plays, and stays so.) */
+      deltax = SC_PLAYER_IS_ALIVE(p) ? 0 : sc_land_support(c, c->land, p->x, p->y, p->tank->radius, p->tank->shelfsize);
       if(deltax != 0 && sc_player_passable(c, p, p->x + deltax, p->y - 1)) {
 
          /* We slid to one side (deltax > 0, slide right) */

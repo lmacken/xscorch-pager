@@ -1022,7 +1022,7 @@ int sc_land_support(const sc_config *c, const sc_land *l, int x, int y, int r, i
    int delta;  /* Distance to slide over */
 
    /* If already on the floor, the tank cannot slide any further */
-   if(l == NULL || --y < 0 || !SC_LAND_TANKS_SLIDE) return(0);
+   if(l == NULL || --y < 0) return(0);
 
    /* Check if the tank can slide in either direction */
    delta = _sc_land_support_shift_right(c, l, x, y, r, s);

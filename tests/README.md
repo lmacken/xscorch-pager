@@ -42,7 +42,7 @@ a dot further.
 | `monkeys` | random buttons, twelve monkeys with three games each. With the sanitizers |
 | `settings` | forty damaged settings files: wrong bytes, missing lines, impossible values. With the sanitizers |
 | `extremes` | every setting is pushed as high, and as low, as the menu lets it, is still so after a restart, and battles can be fought with it |
-| `bugs` | seven bugs that were found once: firing with "no weapon", a whistle without end, settings lost with Quit, tanks inside each other, and more |
+| `bugs` | nine bugs that were found once: firing with "no weapon", a whistle without end, settings lost with Quit, tanks inside each other, and more |
 | `sound` | there are effects, they do not clip, and with the volume at 0 there is nothing |
 | `payload` | `payload.sh` with stand-ins for the Pager's commands and services: whatever it stops, it starts again, and nothing else, also when the game crashes, when it is told to stop, or when the Pager refuses its screen |
 | `package` | the zip that `tools/package` makes has the program for the Pager, the data and the licences in it, and nothing else |

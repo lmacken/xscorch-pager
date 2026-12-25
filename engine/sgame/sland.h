@@ -21,7 +21,7 @@
    51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
 
    Changed for the WiFi Pineapple Pager by Luke Macken, 2026: dirt falls in
-   smaller steps; tanks do not slide.
+   smaller steps.
 */
 #ifndef __sland_h_included
 #define __sland_h_included
@@ -141,12 +141,6 @@ typedef struct _sc_land {
 #define  SC_LAND_I_TO_Y(l,i)     ((i) % (l)->height)
 #define  SC_LAND_ORIGIN(l)       ((l)->screen)
 #define  SC_LAND_XY(l,x,y)       (SC_LAND_ORIGIN(l) + SC_LAND_XY_TO_I((l), (x), (y)))
-
-
-/* Whether a tank on an edge slides off it. In xscorch 0.2.1 it was meant to,
-   but never did: its own mirror image was in the way (see dy in
-   _sc_land_passable_opponent). That is how the game plays, and stays so. */
-#define  SC_LAND_TANKS_SLIDE     0
 
 
 /* Create and generate land */

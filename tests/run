@@ -213,6 +213,10 @@ bugs() {        # WHICH
         game $n asan/xscorch $play 9 --ai 0,1,1,1,1,1,1,1,1 --cash 100000 --arms 4 --walls 5 --check --seconds 90 --type "
             $P $U $U $U $U $U $X $X $B -20 $P $G left:300 .there"
         check $n "a tank stops beside another" bash -c "sed 's/.* 0:\([0-9]*\),.* 1:\([0-9]*\),.*/\1 \2/' <<< '$(at there)' | { read a b; [ \$((a - b)) -ge 14 ] && [ \$((a - b)) -le 20 ]; }" ;;
+    slide)      # a tank that is done for slides into the crater, which it once did not any more
+        game $n asan/xscorch ${play/5/11} 4 --ai 0,1,1,1 --cash 900000 --talk 0 --seconds 600 --type "
+            $D $D $D $D $G $B -5 $G $D $G -2 .before left:50 up:38 -2 $B -200 .there"
+        check $n "a tank that is done for slides" bash -c "x() { sed 's/.* 2:\([0-9]*\),.*/\1/' <<< \"\$1\"; }; [ \$((\$(x '$(at there)') - \$(x '$(at before)'))) -gt 10 ]" ;;
     last)       # who was left alone had to fire once more
         game $n asan/xscorch $play 2 --ai 0,0 --cash 100000 --arms 4 --seconds 300 --type "
             $G $B $G $G $D $D $X $B -20 $G $U $B down:40 left:60 $B -100 .then"
@@ -224,6 +228,13 @@ bugs() {        # WHICH
             $G $P $U $U $X $B $G $G $B $G -20 $B -40 $B -40 $P .off $G .on $B -5 $B -40 $B -40 $P .on2 $G .off2 $G .on3"
         check $n "contact triggers can be switched on" bash -c "cd '$d' && ! cmp -s on.ppm off.ppm"
         check $n "... and off and on again after a shot" bash -c "cd '$d' && ! cmp -s on2.ppm off2.ppm && cmp on2.ppm on3.ppm" ;;
+    options)    # two of them were taken for others (what they set is saved with Quit)
+        game $n asan/xscorch --seconds 30 --seed 1 --players 7 --rounds 9 --cash 12345 --arms 2 --walls 4 --turns 1 --land 5 --blast 150 \
+            --ai 0,3 --talk 35 --interleave 1 --type "$U $G $G"
+        for t in "numPlayers = 7" "numRounds = 9" "initialCash = 12345" "armsLevel = 2" 'walls = "Wraparound"' "mode = \"Synchronous\"" \
+            'generator = "Plains"' "scaling = 7.500000e-01" "talkProbability = 35" "interleave = True"; do
+            check $n "an option sets ${t%% *}" bash -c "tr -s ' ' < '$c' | grep -qF '$t;'"
+        done ;;
     lottery)    # with the lottery off, the last winner won again in every round
         t="$D $D $D $D $G $D $D $D $D $D $X $B $U $U $U $U $G -10 $B $G -20"
         game $n asan/xscorch --seed 5 --seconds 300 --hash -1 --type "$t .with $G -100 $P $U $U $G $G -10 $t .without"
@@ -343,7 +354,7 @@ if want extremes; then room extremes-new; game extremes-new host/xscorch --secon
     want monkeys && printf 'monkeys %d\n' $(seq 1 12)
     want settings && printf 'settings %d\n' 0 10 20 30
     want extremes && printf 'extremes %s\n' left right
-    want bugs && printf 'bugs %s\n' noweapon whistle quit drive last triggers lottery
+    want bugs && printf 'bugs %s\n' noweapon whistle quit drive last triggers lottery options slide
     want payload && printf 'payload %s\n' service ui refused crash stopped nodata fps
     for i in sound package device scripts docs; do want $i && echo $i; done
 } | xargs -P "$JOBS" -d '\n' -I{} bash -c '{}'
