@@ -98,6 +98,7 @@ again() { case "$WERE" in *" $1 "*) "$INITD/$1" start 2>/dev/null & ;; esac; }
 # hangs, kill the game.)
 restore() {
     trap - EXIT
+    trap : HUP INT TERM         # (this is not to be interrupted)
     { echo 0 > /sys/class/gpio/vibrator/value; } 2>/dev/null
     for kv in $LEDS; do { echo "${kv##*=}" > "${kv%=*}"; } 2>/dev/null; done
     [ -n "$LIGHT" ] && { echo "$LIGHT" > "$BACKLIGHT"; } 2>/dev/null

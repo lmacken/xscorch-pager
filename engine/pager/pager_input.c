@@ -58,6 +58,14 @@ void input_forget(void)
 	for (b = 0; b < PB_COUNT; b++) dead[b] = down[b];
 }
 
+// Some events were lost. Rather a button too few than one that stays down.
+void input_lost(void)
+{
+	int b;
+
+	for (b = 0; b < PB_COUNT; b++) down[b] = 0;
+}
+
 void input_run(void)
 {
 	uint64_t now = backend_usec();

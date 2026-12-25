@@ -21,7 +21,8 @@
    51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
 
    Changed for the WiFi Pineapple Pager by Luke Macken, 2026: no network; what
-   explodes at once is seen at once; no time for explosions outside the field.
+   explodes at once is seen at once; no time for explosions outside the field;
+   who is left alone need not shoot; no winner without a lottery.
 */
 #include <sstate.h>        /* Game state header */
 #include <sconfig.h>       /* Config is dereferenced frequently */
@@ -174,7 +175,7 @@ static void _sc_state_lottery_display(sc_config *c, sc_game *g) {
 /* _sc_state_lottery_display
    Set the state for displaying The Lottery result. */
 
-   if(c->lottery != NULL && c->lottery->winner != NULL) {
+   if(c->economics->lottery && c->lottery != NULL && c->lottery->winner != NULL) {
       /* Display lottery winnings, and then wait for the user. */
       if(sc_preround_lottery(c)) {
          sc_game_set_state(g, SC_STATE_LOTTERY_DISPLAY_WAIT, SC_DELAY_PROMPT);
@@ -645,7 +646,8 @@ static void _sc_state_run_end(sc_config *c, sc_game *g) {
 
    switch(c->options.mode) {
       case SC_CONFIG_MODE_SEQUENTIAL:
-         sc_game_set_state_now(c, g, SC_STATE_TURN_PL_NEXT);
+         /* (whoever is left alone need not shoot any more) */
+         sc_game_set_state_now(c, g, sc_game_victor(c) ? SC_STATE_TURN_END : SC_STATE_TURN_PL_NEXT);
          break;
       case SC_CONFIG_MODE_SYNCHRONOUS:
          sc_game_set_state_now(c, g, SC_STATE_TURN_END);

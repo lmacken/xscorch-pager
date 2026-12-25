@@ -1,4 +1,8 @@
-/* $Header: /fridge/cvs/xscorch/sgame/sinventory.c,v 1.20 2011-08-01 00:01:41 jacob Exp $ */
+/* $Header: /fridge/cvs/xscorch/sgame/sinventory.c,v 1.20 2011-08-01 00:01:41 jacob Exp $
+
+   Changed for the WiFi Pineapple Pager by Luke Macken, 2026: an ability is
+   lost with the last item that gives it, and not with the first.
+*/
 /*
 
    xscorch - sinventory.c     Copyright(c) 2001,2000 Justin David Smith
@@ -299,7 +303,8 @@ bool sc_inventory_sell_accessory(sc_player *p, sc_accessory_info *info) {
       others that grant any of the same bits and then re-
       grant those bits in the state int.  hmm - JL */
    /* Remove any attributes granted by the accessory. */
-   p->ac_state &= ~info->state;
+   /* (but only with the last one) */
+   if(info->inventories[p->index] <= count) p->ac_state &= ~info->state;
 
    /* Sell the item */
    info->inventories[p->index] -= count;

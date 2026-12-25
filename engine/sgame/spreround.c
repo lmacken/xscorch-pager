@@ -1,4 +1,8 @@
-/* $Header: /fridge/cvs/xscorch/sgame/spreround.c,v 1.7 2011-08-01 00:01:41 jacob Exp $ */
+/* $Header: /fridge/cvs/xscorch/sgame/spreround.c,v 1.7 2011-08-01 00:01:41 jacob Exp $
+
+   Changed for the WiFi Pineapple Pager by Luke Macken, 2026: auto defense
+   raises no shield if none is chosen.
+*/
 /*
 
    xscorch - spreround.c      Copyright(c) 2001 Jacob Luna Lundberg
@@ -56,8 +60,10 @@ bool sc_autodef_activate(const sc_config *c, sc_player *p, const sc_auto_def_set
    /* TEMP - unimplemented - ads->auto_guidance - JL */
 
    /* Select and activate the given shield. */
-   sc_player_set_shield(c, p, ads->auto_shield);
-   sc_player_activate_shield(c, p);
+   if(ads->auto_shield != NULL) {
+      sc_player_set_shield(c, p, ads->auto_shield);
+      sc_player_activate_shield(c, p);
+   }
 
    /* Activate parachutes, with the given pixel threshold. */
    /* TEMP - unimplemented - ads->chute_height - JL */

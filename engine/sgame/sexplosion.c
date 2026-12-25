@@ -991,10 +991,11 @@ bool sc_expl_annihilate_continue(sc_config *c, sc_explosion *e) {
          /* Continue to clear a circular explosion */
          e->idraw += SC_EXPL_EXPLOSION_STEP;
          if(e->idraw >= e->radius) {
-            /* (a square would cut into explosions beside it) */
+            /* (a square would cut into explosions beside it; and the land
+               is gone a dot further out here and there) */
             sc_window_paint_circular(c->window,
                                      e->centerx, e->centery,
-                                     e->radius,
+                                     e->radius + 1,
                                      SC_PAINT_EVERYTHING);
             return(false);
          } else {
@@ -1100,10 +1101,11 @@ bool sc_expl_annihilate_clear_continue(sc_config *c, sc_explosion *e) {
          /* Continue to clear the circular explosion */
          e->idraw += SC_EXPL_EXPLOSION_STEP;
          if(e->idraw >= e->radius) {
-            /* (a square would cut into explosions beside it) */
+            /* (a square would cut into explosions beside it; and the land
+               is gone a dot further out here and there) */
             sc_window_paint_circular(c->window,
                                      e->centerx, e->centery,
-                                     e->radius,
+                                     e->radius + 1,
                                      SC_PAINT_EVERYTHING);
             return(false);
          } else {

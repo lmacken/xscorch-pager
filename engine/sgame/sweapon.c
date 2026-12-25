@@ -222,6 +222,20 @@ static bool _sc_weapon_test_viewable(void *data, long arg) {
 }
 
 
+sc_weapon_info *sc_weapon_default(const sc_weapon_config *wc) {
+/* sc_weapon_default
+   What everybody has. With useless items, "No Weapon" comes before it. */
+
+   sc_weapon_info *info = sc_weapon_first(wc, SC_WEAPON_LIMIT_ALL);
+   int count = sc_weapon_count(wc, SC_WEAPON_LIMIT_ALL);
+
+   while(--count > 0 && SC_WEAPON_IS_NULL(info)) info = sc_weapon_next(wc, info, SC_WEAPON_LIMIT_ALL);
+   return(info);
+
+}
+
+
+
 sc_weapon_info *sc_weapon_first(const sc_weapon_config *wc, int flags) {
 /* sc_weapon_first
    Return the first/last viable weapon in the weapon config space. */

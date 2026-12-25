@@ -286,6 +286,7 @@ void backend_poll(void)
 	for (i = 0; i < ninputs; i++)
 		while ((n = read(inputs[i], ev, sizeof(ev))) > 0)
 			for (j = 0; j < n / (int)sizeof(ev[0]); j++) {
+				if (ev[j].type == EV_SYN && ev[j].code == SYN_DROPPED) input_lost();
 				if (ev[j].type != EV_KEY || ev[j].value > 1) continue;
 				pager_event(ev[j].code, ev[j].value);
 			}

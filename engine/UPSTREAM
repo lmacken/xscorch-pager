@@ -22,20 +22,26 @@ sgame/seconomy.h       the same
 sgame/sexplosion.c     damage is measured from a tank's body; leaks; the end of an explosion
 sgame/sexplosion.h     smaller steps
 sgame/sgame.c          the port's clock
-sgame/sland.h          dirt falls in smaller steps
+sgame/sinventory.c     an ability is lost with the last item that gives it, not the first
+sgame/sland.c          tanks do not get into each other
+sgame/sland.h          dirt falls in smaller steps; tanks do not slide, as ever
 sgame/slscape.c        a random land is never "none"; it links (as in Debian)
 sgame/slscape.h        the same
 sgame/sphoenix.c       spiders scatter as far as explosions are scaled
 sgame/sphoenix.h       lower arcs for what comes out of a shell
 sgame/sphysics.c       a limit for what a spring wall adds, without which the game hung
 sgame/sphysics.h       twice as many steps a second; no debug messages
-sgame/splayer.c        the port hears of damage
+sgame/splayer.c        the port hears of damage; contact triggers last until used up;
+                       a shield is seen as soon as it is there
 sgame/splayer.h        tanks fall in smaller steps
+sgame/spreround.c      auto defense raises no shield if none is chosen
 sgame/sshield.c        the port hears of hits
 sgame/sshield.h        magnetic shields reach less far
-sgame/sstate.c         no network; what explodes at once is seen at once
+sgame/sstate.c         no network; what explodes at once is seen at once; the last tank need
+                       not shoot; no lottery winner without a lottery
 sgame/sstate.h         twice as many steps a second
-sgame/sweapon.c        the port hears of shots; less napalm; a leak
+sgame/sweapon.c        the port hears of shots; less napalm; a leak; the default is no "No Weapon"
+sgame/sweapon.h        the same
 sutil/shashlist.c      the table of a new list was not empty
 sutil/srand.c          the seed comes from the port
 

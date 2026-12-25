@@ -376,7 +376,7 @@ static void menu_fill(void)
 	if (p) {
 		if (!p->selshield || p->selshield->inventories[p->index] <= 0)
 			sc_player_advance_shield(game, p, SC_PLAYER_SHIELD_DEFAULTS);
-		if (p->selshield && p->selshield->inventories[p->index] > 0) {
+		if (p->selshield && SC_ACCESSORY_IS_SHIELD(p->selshield) && p->selshield->inventories[p->index] > 0) {
 			menu_items[n++] = (struct item){ I_ACTION, "Raise the shield", .go = do_shield, .show = show_shield };
 			menu_items[n++] = (struct item){ I_ACTION, "Another shield", .go = do_next_shield };
 		}
@@ -448,7 +448,7 @@ void play_key(int b, int repeat)
 	case PB_RED:
 		// (not by a press that was meant for what was there before)
 		if (backend_usec() - turn_at < 300000) return;
-		if (!p->selweapon) { sound_fx(FX_NO); return; }
+		if (SC_WEAPON_IS_NULL(p->selweapon)) { sound_fx(FX_NO); return; }
 		sc_status_message(game->window, "");
 		sc_game_set_state_asap(game->game, SC_STATE_TURN_PL_DONE);
 		return;
@@ -543,16 +543,18 @@ void play_fired(const sc_player *p)
 static void wind_arrow(int x, int y)            // around x
 {
 	double most = game->physics->maxwind;
-	int w = most > 0 ? (int)(game->physics->curwind / most * 26) : 0, i, d = w < 0 ? -1 : 1;
+	double now = most > 0 ? game->physics->curwind / most : 0;
+	int i, d = now < 0 ? -1 : 1, w = (int)(now * 26), percent = (int)(now * 100 * d);
 	char s[12];
 
-	if (!w) {
+	if (!percent) {
 		gfx_center(&font_small, x, y, C_GREY, "no wind");
 		return;
 	}
+	if (!w) w = d;
 	gfx_fill(w < 0 ? x + w : x - w, y + 4, 2 * w * d + 1, 2, C_CYAN);
 	for (i = 0; i < 5; i++) gfx_fill(x + w - d * i, y + 5 - i, 1, 2 * i, C_CYAN);
-	snprintf(s, sizeof(s), "%d", (int)(game->physics->curwind / most * 100 * d));
+	snprintf(s, sizeof(s), "%d", percent);
 	gfx_center(&font_small, x, y + 9, C_CYAN, s);
 }
 

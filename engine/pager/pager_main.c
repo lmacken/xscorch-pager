@@ -4,8 +4,9 @@
 //   --auto            computers only, and nobody has to press a button
 //   --play            begin a game at once
 //   --stay            Quit does nothing
+//   --check           say when an old picture is not quite gone from the field
 //   --players N, --rounds N, --cash N, --arms N, --walls N, --turns N,
-//   --land N, --blast PCT, --fall PCT, --talk PCT, --interleave 1    in place of the settings
+//   --land N, --blast PCT, --talk PCT, --interleave 1    in place of the settings
 //   --ai TYPE,..      who plays, by xscorch's numbers (sai/sai.h; 0 a human)
 //   and those of the backend.
 //
@@ -111,7 +112,7 @@ static int option(const char *name, const char *value)
 {
 	static const struct { const char *name; int which; } opts[] = {
 		{ "--seed", 0 }, { "--players", 1 }, { "--rounds", 2 }, { "--cash", 3 }, { "--arms", 4 }, { "--walls", 5 },
-		{ "--turns", 6 }, { "--land", 7 }, { "--blast", 8 }, { "--ai", 9 }, { "--fall", 10 }, { "--talk", 11 }, { "--interleave", 12 },
+		{ "--turns", 6 }, { "--land", 7 }, { "--blast", 8 }, { "--ai", 9 }, { "--talk", 11 }, { "--interleave", 12 },
 	};
 	int i, v = atoi(value);
 
@@ -133,7 +134,6 @@ static int option(const char *name, const char *value)
 			if (value) value++;
 		}
 		break;
-	case 10: game->physics->tanksfall = v; break;
 	case 11: game->options.talkprob = v; break;
 	case 12: game->options.interleave = v; break;
 	default: return 0;
@@ -143,7 +143,7 @@ static int option(const char *name, const char *value)
 
 int main(int argc, char **argv)
 {
-	int i, play = 0, stay = 0;
+	int i, was, play = 0, stay = 0, check = 0;
 
 	argc = backend_args(argc, argv);
 	game = sc_config_new(&argc, &argv);
@@ -152,6 +152,7 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "--auto")) pager_autoplay = 1;
 		else if (!strcmp(argv[i], "--play")) play = 1;
 		else if (!strcmp(argv[i], "--stay")) stay = 1;
+		else if (!strcmp(argv[i], "--check")) check = 1;
 		else if (i + 1 < argc && option(argv[i], argv[i + 1])) i++;
 		else {
 			fprintf(stderr, "xscorch: unknown option: %s\n", argv[i]);
@@ -172,7 +173,13 @@ int main(int argc, char **argv)
 		input_run();
 		run_clock();
 		// (several may be due: some last no time at all)
-		for (i = 4 * play_speed(); i > 0 && !stopped; i--) sc_state_run(game, game->game);
+		for (i = 4 * play_speed(); i > 0 && !stopped; i--) {
+			was = game->game->state;
+			sc_state_run(game, game->game);
+			if (game->game->state == was) continue;
+			if (game->game->state == SC_STATE_TURN_PL_IDLE || game->game->state == SC_STATE_RUN_TALK) window_shields();
+			if (check && game->game->state == SC_STATE_RUN_TALK) window_check();
+		}
 		play_run();
 		shop_run();
 		window_run();
@@ -180,6 +187,7 @@ int main(int argc, char **argv)
 		else backend_sleep(4000);
 		if (stay) pager_quit = 0;
 	}
+	pager_save();
 	sound_exit();
 	backend_exit();
 	return 0;

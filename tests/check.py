@@ -5,7 +5,7 @@
                 points where the game says (the state after .PICTURE in a log of
                 --hash -1), and the dotted aiming line goes on from it (LINE 1)
                 or is not there (0)
-    check.py same A B X Y W H               that part of two pictures is the same
+    check.py quiet FILE SECONDS             a WAV ends with that much silence, and is not all silence
     check.py wav FILE                       "peak rms limited": the loudest, how
                 loud, and how much of it is at the limit, in 1/1000
     check.py damage CONFIG N                CONFIG with something wrong in it, on
@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 FIELD_H = 200           # under it is the bar
+RATE = 16000            # of the WAV: SND_RATE in pager.h
 
 
 def ppm(path):
@@ -73,9 +74,10 @@ def barrel(log, picture, name, line):
     print(turret)
 
 
-def same(a, b, x, y, w, h):
-    pa, pb = ppm(a)[2], ppm(b)[2]
-    sys.exit(any(pa(i, j) != pb(i, j) for i in range(int(x), int(x) + int(w)) for j in range(int(y), int(y) + int(h))))
+def quiet(path, seconds):
+    s = array.array("h", Path(path).read_bytes()[44:])
+    n = RATE * int(seconds)
+    sys.exit(len(s) < 2 * n or not any(s[:-n]) or any(s[-n:]))
 
 
 def wav(path):
@@ -154,4 +156,4 @@ def docs(root):
 
 
 if __name__ == "__main__":
-    {f.__name__: f for f in (barrel, same, wav, damage, press, docs)}[sys.argv[1]](*sys.argv[2:])
+    {f.__name__: f for f in (barrel, quiet, wav, damage, press, docs)}[sys.argv[1]](*sys.argv[2:])

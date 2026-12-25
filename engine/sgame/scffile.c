@@ -386,14 +386,14 @@ int sc_config_file_load(sc_config *c) {
    reg_get_integer(r, NULL, "sound/volume",      &pager_volume);
    reg_get_boolean(r, NULL, "sound/vibration",   &pager_vibration);
 
-   /* Whoever wrote into the file by hand may have been wrong */
-   menu_check(c);
-
    /* Load landscaping options */   
    c->land->sky       = reg_get_integer_from_values(r, NULL, "landscape/sky",       c->land->sky,       sc_land_sky_names(),       sc_land_sky_types());
    reg_get_boolean(r, NULL, "landscape/hostile",   &c->land->hostileenv);
    c->land->generator = reg_get_integer_from_values(r, NULL, "landscape/generator", c->land->generator, sc_land_generator_names(), sc_land_generator_types());
    reg_get_doublev(r, NULL, "landscape/bumpiness", &c->land->bumpiness);
+
+   /* Whoever wrote into the file by hand may have been wrong */
+   menu_check(c);
 
    /* Success */
    return(true);

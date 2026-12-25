@@ -1,4 +1,8 @@
-/* $Header: /fridge/cvs/xscorch/sgame/sweapon.h,v 1.59 2011-08-01 00:01:42 jacob Exp $ */
+/* $Header: /fridge/cvs/xscorch/sgame/sweapon.h,v 1.59 2011-08-01 00:01:42 jacob Exp $
+
+   Changed for the WiFi Pineapple Pager by Luke Macken, 2026: the default
+   weapon is one that shoots.
+*/
 /*
 
    xscorch - sweapon.h        Copyright(c) 2000-2003 Jacob Luna Lundberg
@@ -148,7 +152,7 @@ typedef struct _sc_weapon_info {
 #define  SC_WEAPON_IS_SAPPER(w)     ((w)->state & SC_WEAPON_STATE_SAPPER)
 
 /* Stuff we can call on weapon_configs */
-#define  SC_WEAPON_DEFAULT(wc)      (sc_weapon_first((wc), SC_WEAPON_LIMIT_ALL))
+#define  SC_WEAPON_DEFAULT(wc)      (sc_weapon_default(wc))
 #define  SC_WEAPON_TRAJ_FLAGS(c, w) ((((c)->weapons->tunneling && !(w)->triggered) ? \
                                        SC_TRAJ_TUNNELING : SC_TRAJ_DEFAULTS) | \
                                      (SC_WEAPON_IS_SAPPER(w) ? \
@@ -198,6 +202,7 @@ int sc_weapon_count(const sc_weapon_config *wc, int flags);
 sc_weapon_info *sc_weapon_lookup(const sc_weapon_config *wc, int id, int flags);
 sc_weapon_info *sc_weapon_lookup_by_name(const sc_weapon_config *wc, const char *name, int flags);
 sc_weapon_info *sc_weapon_first(const sc_weapon_config *wc, int flags);
+sc_weapon_info *sc_weapon_default(const sc_weapon_config *wc);
 sc_weapon_info *sc_weapon_next(const sc_weapon_config *wc, const sc_weapon_info *info, int flags);
 
 

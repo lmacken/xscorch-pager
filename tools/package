@@ -25,7 +25,7 @@ if [ ! -x "${CROSS}gcc" ]; then
     if BOX=$(command -v podman); then AS=0; elif BOX=$(command -v docker); then AS=$(id -u):$(id -g)
     else echo "package: it needs podman or docker, or an OpenWrt SDK (PAGER_SDK=)" >&2; exit 1; fi
     exec "$BOX" run --rm --platform linux/amd64 --user "$AS" --security-opt label=disable \
-        -v "$R:$R" -e PAGER_SDK=/builder -e AT="$AT" \
+        -v "$R:$R" -e PAGER_SDK=/builder -e AT="$AT" -e PACKAGE_TO="$PACKAGE_TO" \
         docker.io/openwrt/sdk:ramips-mt76x8-24.10.0 "$R/tools/package"
 fi
 export STAGING_DIR="$SDK/staging_dir"

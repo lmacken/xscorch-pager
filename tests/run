@@ -3,7 +3,7 @@
 #
 #   tests/run            all of them
 #   tests/run NAME..     only those: battles golden buttons aim monkeys settings
-#                        sound payload package device scripts docs
+#                        extremes bugs sound payload package device scripts docs
 #   tests/run --here ..  with this machine's own gcc, make, python3, shellcheck
 #                        and qemu-mipsel, not in the container of tests/setup
 #
@@ -17,6 +17,9 @@
 #          shakes the Pager
 # monkeys  random buttons, the memory checks watching
 # settings a damaged settings file does no harm
+# extremes every setting as high and as low as it goes is still so after a
+#          restart, and there can be battles with it
+# bugs     what was wrong once is not wrong again
 # sound    there are effects, they do not clip, and off is off
 # payload  payload.sh gives the Pager back what it took, however the game ends
 # package  tools/package: the program, its data and the licences are in the zip
@@ -35,7 +38,7 @@
 R=$(cd "$(dirname "$0")/.." && pwd)
 W=${TEST_DIR:-$R/build/tests}
 SDK=${PAGER_SDK:-$R/build/openwrt-sdk}
-ALL="battles golden buttons aim monkeys settings sound payload package device scripts docs"
+ALL="battles golden buttons aim monkeys settings extremes bugs sound payload package device scripts docs"
 
 if [ "$1" = --here ]; then shift
 elif [ -z "$XSCORCH_TESTS_BOX" ]; then
@@ -84,14 +87,15 @@ check() {
     else echo "FAIL  $n: $w${why:+ (${why:0:300})}"; fi >> "$W/$n.result"
 }
 # every run in that log ended well, and nothing had to be said about the memory
-clean() { ! grep -aE "AddressSanitizer|LeakSanitizer|runtime error|Assertion" "$1/log" >&2 && ! grep -a "^exit" "$1/log" | grep -v "exit 0" >&2 && grep -q "^exit 0" "$1/log"; }
+# (nor did the game find something wrong, or an old picture that was not quite gone)
+clean() { ! grep -aE "AddressSanitizer|LeakSanitizer|runtime error|Assertion|This is a bug|^left behind" "$1/log" >&2 && ! grep -a "^exit" "$1/log" | grep -v "exit 0" >&2 && grep -q "^exit 0" "$1/log"; }
 
 battles() {     # FROM - four of them; what differs is who plays, the walls, turns, land, arms and money
     local s n=battles-$1
     room $n
     for s in $(seq $1 $(($1 + 3))); do
-        game $n asan/xscorch --auto --seed $s --seconds 110 --players $((2 + s % 9)) --rounds 6 --walls $((s / 2 % 5)) \
-            --turns $((s % 2)) --arms $((s % 5)) --cash $((s % 4 * 100000)) --blast $((100 + s % 3 * 50)) --fall $((s % 3 * 50)) \
+        game $n asan/xscorch --auto --check --seed $s --seconds 110 --players $((2 + s % 9)) --rounds 6 --walls $((s / 2 % 6)) \
+            --turns $((s % 2)) --arms $((s % 5)) --cash $((s % 4 * 100000)) --blast $((100 + s % 3 * 50)) \
             --ai "$(for i in 0 1 2 3 4 5 6 7 8 9; do printf '%d,' $((1 + (s * 7 + i * 5) % 9)); done)"
     done
     check $n "no memory errors" clean "$W/$n"
@@ -101,7 +105,7 @@ golden() {      # SEED
     local n=golden-$1 h
     room $n
     EMU="$QEMU -cpu 24KEc" game $n headless/xscorch --auto --seed $1 --seconds 240 --hash 50 --players $((3 + $1 % 5)) \
-        --walls $(($1 % 5)) --turns $(($1 / 2 % 2)) --cash $((100000 + $1 % 3 * 200000)) --ai 4,3,5,2,6,1,7
+        --walls $(($1 % 6)) --turns $(($1 / 2 % 2)) --cash $((100000 + $1 % 3 * 200000)) --ai 4,3,5,2,6,1,7
     h=$(grep -a '^hash\|^end' "$W/$n/log" | sha256sum | cut -c1-16)
     check $n "it runs" clean "$W/$n"
     echo "$1 $h" > "$W/$n.golden"
@@ -153,7 +157,7 @@ monkeys() {     # SEED
     local n=monkeys-$1 i
     room $n
     for i in 1 2 3; do      # (again with the settings that it left)
-        game $n asan/xscorch --seed $1$i --stay --monkey $1$i --seconds 160 --players $((2 + $1 % 9)) --turns $(($1 % 2)) --ai 0,3,0,5,4,6,2,0,0,8 \
+        game $n asan/xscorch --seed $1$i --stay --check --monkey $1$i --seconds 160 --players $((2 + $1 % 9)) --turns $(($1 % 2)) --ai 0,3,0,5,4,6,2,0,0,8 \
             $([ $i = 1 ] || echo --play)
     done
     check $n "no memory errors" clean "$W/$n"
@@ -170,6 +174,63 @@ settings() {    # FROM - ten of them
     done
     check $n "no memory errors" clean "$W/$n"
     check $n "it plays with all of them" test "$(grep -ac '^end.* round [1-9]' "$W/$n/log")" = 11
+}
+extremes() {    # BUTTON
+    local n=extremes-$1 d=$W/extremes-$1 page i t=
+    room $n
+    # (how many settings there are on each page of the menu, after its first line)
+    for page in 2 9 8 8 5 3; do
+        t="$t $D $G"
+        for ((i = 0; i < page; i++)); do t="$t +$1:90 -3 $D"; done
+        t="$t $B"
+    done
+    game $n host/xscorch --seconds 4000 --type "$t"
+    cp "$d/settings/config" "$d/set"
+    check $n "it was all set" bash -c "[ \$(diff '$d/set' '$W/extremes-new/settings/config' | grep -c '^<') -ge 15 ]"
+    game $n host/xscorch --seconds 30 --type "$D $D $D $D $D $D $G $B"
+    check $n "it is the same after a restart" bash -c "diff '$d/set' '$d/settings/config' >&2"
+    for i in 1 2 3; do game $n asan/xscorch --auto --seed $i --players $((i * 3)) --seconds 60; done
+    check $n "no memory errors in battles with that" clean "$d"
+}
+bugs() {        # WHICH
+    local n=bugs-$1 d=$W/bugs-$1 c=$W/bugs-$1/settings/config at
+    local play="--seed 5 --play --hash -1 --dumpdir . --players"
+    room $n
+    at() { grep -a "^step .* \.$1 " "$d/log"; }
+    case $1 in
+    noweapon)   # "useless things" include a weapon that is none, which everybody began with
+        game $n asan/xscorch --seconds 5 --type "$D $G $B"
+        sed -i 's/\(uselessItems *= \)False/\1True/' "$c"
+        game $n asan/xscorch $play 2 --ai 0,3 --cash 0 --seconds 300 --type "$B $G -60 left:70 down:60 $B -40 .shot"
+        check $n "with useless things in the shop, Red still fires" bash -c "! grep -q ' 0:[0-9]*,[0-9]*,1000,' <<< '$(at shot)'" ;;
+    whistle)    # it went on for as long as the menu was open
+        game $n asan/xscorch $play 2 --ai 0,3 --cash 0 --seconds 40 --sndout s.wav --type "$B $G -20 up:60 left:30 $B -25 +power:1 -200"
+        check $n "a shell is not heard while the menu is open" python3 "$R/tests/check.py" quiet "$d/s.wav" 10 ;;
+    quit)       # what was set in the menu of a battle was lost with Quit
+        game $n asan/xscorch $play 2 --ai 0,3 --cash 0 --seconds 100 --type "$B $G -20 $P $D $X $D $D $D $D $G $G"
+        check $n "Quit keeps what was set" grep -q "volume *= 4;" "$c" ;;
+    drive)      # one could drive into another tank, and stand there
+        game $n asan/xscorch $play 9 --ai 0,1,1,1,1,1,1,1,1 --cash 100000 --arms 4 --walls 5 --check --seconds 90 --type "
+            $P $U $U $U $U $U $X $X $B -20 $P $G left:300 .there"
+        check $n "a tank stops beside another" bash -c "sed 's/.* 0:\([0-9]*\),.* 1:\([0-9]*\),.*/\1 \2/' <<< '$(at there)' | { read a b; [ \$((a - b)) -ge 14 ] && [ \$((a - b)) -le 20 ]; }" ;;
+    last)       # who was left alone had to fire once more
+        game $n asan/xscorch $play 2 --ai 0,0 --cash 100000 --arms 4 --seconds 300 --type "
+            $G $B $G $G $D $D $X $B -20 $G $U $B down:40 left:60 $B -100 .then"
+        check $n "the round ends when one tank is left" bash -c "grep -q ' 1:[0-9]*,[0-9]*,0,.*' <<< '$(at then)' && ! grep -q 'state 110053' <<< '$(at then)'" ;;
+    triggers)   # after the first shot the others could not be switched on again
+        game $n asan/xscorch --seconds 5 --type "$D $G $B"
+        sed -i 's/\(tunneling *= \)False/\1True/' "$c"
+        game $n asan/xscorch $play 2 --ai 0,0 --cash 100000 --arms 4 --seconds 300 --type "
+            $G $P $U $U $X $B $G $G $B $G -20 $B -40 $B -40 $P .off $G .on $B -5 $B -40 $B -40 $P .on2 $G .off2 $G .on3"
+        check $n "contact triggers can be switched on" bash -c "cd '$d' && ! cmp -s on.ppm off.ppm"
+        check $n "... and off and on again after a shot" bash -c "cd '$d' && ! cmp -s on2.ppm off2.ppm && cmp on2.ppm on3.ppm" ;;
+    lottery)    # with the lottery off, the last winner won again in every round
+        t="$D $D $D $D $G $D $D $D $D $D $X $B $U $U $U $U $G -10 $B $G -20"
+        game $n asan/xscorch --seed 5 --seconds 300 --hash -1 --type "$t .with $G -100 $P $U $U $G $G -10 $t .without"
+        check $n "somebody wins the lottery" grep -q "screens 1" <<< "$(at with)"
+        check $n "... and nobody without one" grep -q "screens 0" <<< "$(at without)" ;;
+    esac
+    check $n "no memory errors" clean "$d"
 }
 sound() {
     local n=sound d=$W/sound v peak rms limited
@@ -270,8 +331,10 @@ scripts() {
 }
 docs() { check docs "what the READMEs link to is there, and UPSTREAM is complete" python3 "$R/tests/check.py" docs "$R"; }
 
-export -f room game check clean battles golden buttons aim monkeys settings sound payload package device scripts docs
+export -f room game check clean battles golden buttons aim monkeys settings extremes bugs sound payload package device scripts docs
 export R W QEMU D G U X B P
+# (the settings of a new game, for "extremes" to compare with)
+if want extremes; then room extremes-new; game extremes-new host/xscorch --seconds 30 --type "$D $G $B"; fi
 {
     want golden && printf 'golden %d\n' 1 2 3 4 5 6 7 8
     want buttons && echo buttons
@@ -279,6 +342,8 @@ export R W QEMU D G U X B P
     want battles && printf 'battles %d\n' $(seq 1 4 32)
     want monkeys && printf 'monkeys %d\n' $(seq 1 12)
     want settings && printf 'settings %d\n' 0 10 20 30
+    want extremes && printf 'extremes %s\n' left right
+    want bugs && printf 'bugs %s\n' noweapon whistle quit drive last triggers lottery
     want payload && printf 'payload %s\n' service ui refused crash stopped nodata fps
     for i in sound package device scripts docs; do want $i && echo $i; done
 } | xargs -P "$JOBS" -d '\n' -I{} bash -c '{}'

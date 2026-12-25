@@ -11,6 +11,7 @@
 // Changes for the Pager: Copyright (C) 2026 Luke Macken
 // GNU General Public License version 2 only; see COPYING.
 
+#include <stdio.h>
 #include <string.h>
 
 #include <sgame/scolor.h>
@@ -105,10 +106,18 @@ static int half_width(int r, int d)             // of a disc, d away from its ce
 	return w;
 }
 
+// from the middle of the disc, the short way round when the walls let one through
+static int round_dx(int x)
+{
+	int d = abs(x - round_x);
+
+	return game->land->flags & SC_LAND_WRAP_X && d > FIELD_W / 2 ? abs(FIELD_W - d) : d;
+}
+
 static void dot(int x, int y, rgb c)
 {
 	if (!sc_land_translate_x(game->land, &x) || y < 0 || y >= FIELD_H) return;
-	if (round_r >= 0 && SQR(x - round_x) + SQR(y - round_y) > round_r * round_r + round_r) return;
+	if (round_r >= 0 && SQR(round_dx(x)) + SQR(y - round_y) > round_r * round_r + round_r) return;
 	scene[x][y] = c;
 }
 
@@ -195,6 +204,11 @@ static void draw_tanks(int x1, int y1, int x2, int y2)
 
 // ---- what the game asks for ---------------------------------------------------------------------------------
 
+// The arcs of a funky bomb that are to be seen (further down).
+#define MAX_ARCS 16384
+static struct { const sc_trajectory *tr; short x, y; } arcs[MAX_ARCS];
+static int narcs;
+
 void sc_window_paint(sc_window *w, int x1, int y1, int x2, int y2, int flags)
 {
 	int x, y, a, b;
@@ -202,6 +216,7 @@ void sc_window_paint(sc_window *w, int x1, int y1, int x2, int y2, int flags)
 	if (x1 > x2) x = x1, x1 = x2, x2 = x;
 	if (y1 > y2) y = y1, y1 = y2, y2 = y;
 	pager_dirty();
+	if (flags & SC_REDRAW_LAND && x2 - x1 >= FIELD_W - 1 && y2 - y1 >= FIELD_H - 1 && round_r < 0) narcs = 0;
 	if (!sc_land_translate_x_range(game->land, &x1, &x2)) return;
 	a = x1;
 	b = x2;
@@ -223,7 +238,7 @@ void sc_window_paint(sc_window *w, int x1, int y1, int x2, int y2, int flags)
 			a = y1;
 			b = y2;
 			if (round_r >= 0) {
-				int h = half_width(round_r, x - round_x);
+				int h = half_width(round_r, round_dx(x));
 
 				if (h < 0) continue;
 				if (a < round_y - h) a = round_y - h;
@@ -321,6 +336,7 @@ void sc_window_draw_weapon(sc_window *w, const sc_weapon *wp)
 void window_nothing_flies(void)
 {
 	memset(above, 0, sizeof(above));
+	narcs = 0;
 	sound_whistle(0);
 	shell_at = 0;
 }
@@ -333,21 +349,19 @@ void window_above(void (*draw)(int x, int y, int player))
 		if (above[i].w) draw(above[i].x, above[i].y, above[i].w->playerid);
 }
 
+// A funky bomb's shells may fly another way the next time that is worked out, so
+// what was drawn is remembered.
 static sc_trajectory_result draw_arc(sc_config *c, sc_trajectory *tr, void *data)
 {
 	int x = rint(tr->curx), y = rint(tr->cury);
 
 	(void)data;
-	if (sc_land_translate_xy(c->land, &x, &y)) dot(x, y, player_color[tr->victim]);
-	return SC_TRAJ_CONTINUE;
-}
-
-static sc_trajectory_result clear_arc(sc_config *c, sc_trajectory *tr, void *data)
-{
-	int x = rint(tr->curx), y = rint(tr->cury);
-
-	(void)c;
-	sc_window_paint(data, x, y, x, y, SC_REDRAW_LAND | SC_REDRAW_TANKS);
+	if (narcs < MAX_ARCS && sc_land_translate_xy(c->land, &x, &y)) {
+		arcs[narcs].tr = tr;
+		arcs[narcs].x = x;
+		arcs[narcs++].y = y;
+		dot(x, y, player_color[tr->victim]);
+	}
 	return SC_TRAJ_CONTINUE;
 }
 
@@ -361,8 +375,12 @@ void sc_window_draw_arc(sc_window *w, sc_trajectory *tr, int playerid)
 
 void sc_window_clear_arc(sc_window *w, sc_trajectory *tr)
 {
-	sc_traj_reinitialize(tr);
-	sc_traj_run(game, tr, SC_TRAJ_IGNORE_TANK | SC_TRAJ_IGNORE_LAND, clear_arc, w);
+	int i, n = 0;
+
+	for (i = 0; i < narcs; i++)
+		if (arcs[i].tr == tr) sc_window_paint(w, arcs[i].x, arcs[i].y, arcs[i].x, arcs[i].y, SC_REDRAW_LAND | SC_REDRAW_TANKS);
+		else arcs[n++] = arcs[i];
+	narcs = n;
 }
 
 // The smoke that a player's last shot left goes when the next is fired.
@@ -536,11 +554,51 @@ void sc_window_clear_napalm(sc_window *w, const int *xs, const int *ys, int size
 		sc_window_paint(w, x1 - 4 * FLAME_R, y1, x2 + 4 * FLAME_R, y2 + 2 * FLAME_R + 2, SC_REDRAW_LAND | SC_REDRAW_TANKS);
 }
 
+// A shield is the darker the weaker it is. (Not while it is being hit: that
+// would paint over the explosion.)
+void window_shields(void)
+{
+	static int seen[SC_MAX_PLAYERS];
+	int i;
+
+	for (i = 0; i < game->numplayers; i++) {
+		const sc_player *p = game->players[i];
+		int life = p->shield ? p->shield->life : 0;
+
+		if (seen[i] == life) continue;
+		seen[i] = life;
+		if (!p->dead) sc_window_redraw_tank(game->window, p);
+	}
+}
+
+// For the tests: when all is at rest, painting everything anew must not change a
+// dot. If it does, something was left behind. (The sky an explosion leaves is
+// dithered anew, and also just outside of what is painted then: a shade more or
+// less does not count.)
+static int differ(rgb a, rgb b)
+{
+	return abs((a >> 11) - (b >> 11)) > 2 || abs((a >> 5 & 63) - (b >> 5 & 63)) > 4 || abs((a & 31) - (b & 31)) > 2;
+}
+
+void window_check(void)
+{
+	static rgb was[FIELD_W][FIELD_H];
+	int x, y, n = 0, ax = 0, ay = 0;
+
+	memcpy(was, scene, sizeof(was));
+	sc_window_paint(game->window, 0, 0, FIELD_W - 1, FIELD_H - 1, SC_PAINT_EVERYTHING);
+	for (x = 0; x < FIELD_W; x++)
+		for (y = 0; y < FIELD_H; y++)
+			if (differ(was[x][y], scene[x][y]) && !n++) ax = x, ay = y;
+	if (n) printf("left behind: %d dots, one at %d,%d\n", n, ax, ay);
+}
+
 // ---- into the picture ----------------------------------------------------------------------------------------------------
 
 void window_run(void)
 {
-	if (shell_at && pager_clock() - shell_at > 80000) {
+	// (in a menu the clock stands still, and so does the shell)
+	if (shell_at && (ui_stops() || pager_clock() - shell_at > 80000)) {
 		sound_whistle(0);
 		shell_at = 0;
 	}

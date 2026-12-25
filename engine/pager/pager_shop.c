@@ -12,6 +12,7 @@
 #include <sai/sai.h>
 #include <sgame/saccessory.h>
 #include <sgame/sconfig.h>
+#include <sgame/seconomy.h>
 #include <sgame/sgame.h>
 #include <sgame/sinventory.h>
 #include <sgame/splayer.h>
@@ -92,8 +93,17 @@ static void stock(void)
 
 		n = sc_accessory_count(game->accessories, SC_ACCESSORY_LIMIT_ALL);
 		for (i = 0; i < n && a && nwares < WARES; i++, a = sc_accessory_next(game->accessories, a, SC_ACCESSORY_LIMIT_ALL))
-			if (!SC_ACCESSORY_IS_INFINITE(a))
+			// (triggers do nothing for shells that do not tunnel)
+			if (!SC_ACCESSORY_IS_INFINITE(a) && (!SC_ACCESSORY_IS_TRIGGER(a) || game->weapons->tunneling))
 				wares[nwares++] = (struct ware){ NULL, a, a->name, a->description, a->price, a->bundle, a->inventories[buyer->index] };
+	}
+	// with nearly as many as one can have, there is only a part of the bundle (sinventory.c)
+	for (i = 0; i < nwares; i++) {
+		int room = SC_INVENTORY_MAX_ITEMS - wares[i].have;
+
+		if (room <= 0 || room >= wares[i].bundle) continue;
+		wares[i].price = wares[i].price / wares[i].bundle * room * SC_ECONOMY_SPLIT_MARKUP;
+		wares[i].bundle = room;
 	}
 	if (at[gear] >= nwares) at[gear] = nwares ? nwares - 1 : 0;
 }

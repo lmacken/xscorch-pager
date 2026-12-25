@@ -81,6 +81,7 @@ void pager_save(void);                          // the settings
 void input_run(void);                           // repeats what is held
 int input_held(int button);                     // for how many ms, or 0
 void input_forget(void);                        // what is down now counts no more
+void input_lost(void);
 
 // ---- screens (pager_ui.c) -------------------------------------------------------------------
 
@@ -124,6 +125,8 @@ void window_init(void);
 void window_draw(void);                         // the battlefield into the picture
 void window_clear_trail(int player);
 void window_run(void);                          // what moves by itself
+void window_shields(void);
+void window_check(void);
 void play_key(int button, int repeat);
 void play_run(void);
 void play_bar(void);

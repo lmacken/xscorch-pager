@@ -23,7 +23,8 @@
    51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
 
    Changed for the WiFi Pineapple Pager by Luke Macken, 2026: the port hears
-   of damage.
+   of damage; contact triggers last until they are used up; a shield is seen as
+   soon as it is there.
 */
 #include <assert.h>
 #include <math.h>
@@ -475,6 +476,7 @@ bool sc_player_activate_shield(const sc_config *c, sc_player *p) {
    --info->inventories[p->index];
    sc_player_advance_shield(c, p, SC_PLAYER_SHIELD_CHECK_CUR);
 
+   sc_window_redraw_tank(c->window, p);
    sc_status_update(c->window, p);
    return(true);
 
@@ -665,7 +667,7 @@ bool sc_player_use_contact_trigger(const sc_config *c, sc_player *p) {
    } else if(cons != NULL) {
       /* Consume a consumable (mechanical?) trigger. */
       --cons->inventories[p->index];
-      if(totrig <= 1 && info->inventories[p->index] <= 0) {
+      if(totrig <= 1 && cons->inventories[p->index] <= 0) {
          p->ac_state &= ~SC_ACCESSORY_STATE_TRIGGER;
          sc_player_set_contact_triggers(c, p, false);
       }

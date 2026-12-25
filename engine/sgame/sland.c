@@ -1,4 +1,8 @@
-/* $Header: /fridge/cvs/xscorch/sgame/sland.c,v 1.16 2011-07-31 18:29:19 jacob Exp $ */
+/* $Header: /fridge/cvs/xscorch/sgame/sland.c,v 1.16 2011-07-31 18:29:19 jacob Exp $
+
+   Changed for the WiFi Pineapple Pager by Luke Macken, 2026: tanks do not
+   get into each other.
+*/
 /*
 
    xscorch - sland.c          Copyright(c) 2000-2003 Justin David Smith
@@ -858,7 +862,7 @@ static inline bool _sc_land_passable_opponent(const sc_config *c, const sc_playe
    /* Calculate deltas */
    if(!sc_land_calculate_deltas(c->land, &dx, &dy, x, y, p->x, p->y)) return(false);
    dx = radius + dx;
-   dy = radius - dy;
+   dy = radius + dy;    /* (dy is negative above the tank's base) */
 
    /* If delta is in profile, check if profile is opaque or not. */
    if(dx >= 0 && dx < width && dy >= 0 && dy <= radius) {
@@ -1018,7 +1022,7 @@ int sc_land_support(const sc_config *c, const sc_land *l, int x, int y, int r, i
    int delta;  /* Distance to slide over */
 
    /* If already on the floor, the tank cannot slide any further */
-   if(l == NULL || --y < 0) return(0);
+   if(l == NULL || --y < 0 || !SC_LAND_TANKS_SLIDE) return(0);
 
    /* Check if the tank can slide in either direction */
    delta = _sc_land_support_shift_right(c, l, x, y, r, s);

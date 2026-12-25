@@ -26,6 +26,7 @@ unsigned char pager_line = 1;          // the dots that show where the gun point
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
+static int news;                                // since the last wait
 static int ready;
 
 // ---- the effects ----------------------------------------------------------------------------
@@ -277,14 +278,15 @@ int pager_sound_period(int16_t *out)
 void pager_sound_wait(void)
 {
 	pthread_mutex_lock(&lock);
-	pthread_cond_wait(&wake, &lock);
+	while (!news) pthread_cond_wait(&wake, &lock);
+	news = 0;
 	pthread_mutex_unlock(&lock);
 }
 
 // ---- what the game calls ----------------------------------------------------------------------------------
 
 #define LOCK   pthread_mutex_lock(&lock)
-#define UNLOCK pthread_cond_signal(&wake); pthread_mutex_unlock(&lock)
+#define UNLOCK news = 1; pthread_cond_signal(&wake); pthread_mutex_unlock(&lock)
 
 void sound_init(void)
 {

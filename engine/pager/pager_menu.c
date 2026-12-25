@@ -137,12 +137,12 @@ void menu_check(sc_config *c)
 	if (*c->economics->scoringname && !sc_scoring_lookup_by_name(c->economics, c->economics->scoringname))
 		c->economics->scoringname[0] = '\0';
 	IN(c->economics->initialcash, 0, 10000000);
-	IN(c->physics->gravity, GRAVITY / 4, GRAVITY * 2);
+	// (as far as the menu goes: what it can set has to be there the next time)
+	IN(c->physics->gravity, GRAVITY / 4, GRAVITY * 3);
 	IN(c->physics->maxwind, 0, WIND * 5);
-	IN(c->physics->airviscosity, 0, .02);
+	IN(c->physics->airviscosity, 0, SC_PHYSICS_VISCOUS_MAX);
 	IN(c->physics->damping, 0, 1);
-	IN(c->physics->suspenddirt, 0, 100);
-	IN(c->physics->tanksfall, 0, 100);
+	if (c->physics->walls == SC_WALL_RANDOM) c->physics->walls = SC_WALL_NONE;
 	c->physics->bordersextend = SC_PHYSICS_BORDERS_DEF;     // (it is in no menu, and once was saved wrong)
 	IN(c->land->bumpiness, 0, 100);
 	IN(pager_volume, 0, 4);
@@ -372,6 +372,8 @@ static void set_scoring(int line)
 	snprintf(game->economics->scoringname, SC_ECONOMY_MAX_NAME_LEN, "%s", scoring_names[scoring]);
 }
 
+static const char *wall_names[SC_WALL_RANDOM + 2];
+static unsigned int wall_types[SC_WALL_RANDOM + 2];
 static const char *turn_names[] = { "one by one", "all at once", NULL };
 static const char *order_names[] = { "random", "losers first", "winners first", "in rotation", NULL };
 static const char *talk_names[] = { "nobody", "computers", "everybody", NULL };
@@ -434,6 +436,7 @@ static void fill_pages(void)
 {
 	sc_config *c = game;
 	sc_scoring_info *info;
+	int i, walls;
 
 	battle_list.n = world_list.n = money_list.n = ai_list.n = pager_list.n = 0;
 	blast = (int)(c->weapons->scaling / BLAST * 100 + .5);
@@ -458,15 +461,19 @@ static void fill_pages(void)
 	add(&world_list, (struct item){ I_CHOICE, "Land", &c->land->generator, .names = sc_land_generator_names(), .types = sc_land_generator_types() });
 	add(&world_list, (struct item){ I_DOUBLE, "Bumps", &c->land->bumpiness, 0, 10000, 500 });
 	add(&world_list, (struct item){ I_CHOICE, "Sky", &c->land->sky, .names = sc_land_sky_names(), .types = sc_land_sky_types() });
-	add(&world_list, (struct item){ I_CHOICE, "Walls", &c->physics->walls, .names = sc_physics_wall_names(), .types = sc_physics_wall_types(),
-		.help = "None: shells fly out and may come back. Wraparound: in again on the other side" });
+	// (all but "random", which xscorch never got to: it is the same as none)
+	for (i = walls = 0; sc_physics_wall_names()[i] && walls < COUNT(wall_names) - 1; i++) {
+		if (sc_physics_wall_types()[i] == SC_WALL_RANDOM) continue;
+		wall_names[walls] = sc_physics_wall_names()[i];
+		wall_types[walls++] = sc_physics_wall_types()[i];
+	}
+	wall_names[walls] = NULL;
+	add(&world_list, (struct item){ I_CHOICE, "Walls", &c->physics->walls, .names = wall_names, .types = wall_types,
+		.help = "None: shells fly out and may come back. Wraparound: in on the other side" });
 	add(&world_list, (struct item){ I_INT, "Gravity", &gravity, 25, 300, 25, .go = set_world, .show = percent });
 	add(&world_list, (struct item){ I_DOUBLE, "Air", &c->physics->airviscosity, 0, 20, 1, .help = "What slows a shell down" });
 	add(&world_list, (struct item){ I_INT, "Wind, at most", &wind, 0, 500, 25, .go = set_world, .show = percent });
 	add(&world_list, (struct item){ I_BOOL, "Wind changes", &c->physics->dynamicwind, .help = "From turn to turn, and not only from round to round" });
-	add(&world_list, (struct item){ I_INT, "Dirt hangs", &c->physics->suspenddirt, 0, 100, 10, .show = percent,
-		.help = "How likely dirt does not fall when there is nothing under it" });
-	add(&world_list, (struct item){ I_INT, "Tanks fall", &c->physics->tanksfall, 0, 100, 10, .show = percent });
 
 	add(&money_list, (struct item){ I_INT, "To begin with", &c->economics->initialcash, 0, SC_ECONOMY_MAX_CASH, 10000, .show = cash });
 	add(&money_list, (struct item){ I_DOUBLE, "Interest", &c->economics->interestrate, 0, 30, 1, .help = "On what is not spent, each round" });

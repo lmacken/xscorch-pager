@@ -35,12 +35,14 @@ a dot further.
 
 | | |
 |---|---|
-| `battles` | computers fight 32 battles; the number of players, walls, turns, arms, money, explosions and who plays differ. With the sanitizers |
+| `battles` | computers fight 32 battles; the number of players, walls, turns, arms, money, explosions and who plays differ. Before every shot, painting the whole field anew must not change it: nothing old was left behind. With the sanitizers |
 | `golden` | eight battles in the program for the Pager go as they always did, picture for picture |
 | `buttons` | buttons lead through every page of the menus and change something on each, and that is still so after a restart; two people go shopping, pass the Pager, raise a shield, drive and fire. With the sanitizers |
 | `aim` | the barrel in the picture points to the angle that the game reckons with, and so does the aiming line, or there is none if it is switched off; a shot at oneself hurts and shakes the Pager |
 | `monkeys` | random buttons, twelve monkeys with three games each. With the sanitizers |
 | `settings` | forty damaged settings files: wrong bytes, missing lines, impossible values. With the sanitizers |
+| `extremes` | every setting is pushed as high, and as low, as the menu lets it, is still so after a restart, and battles can be fought with it |
+| `bugs` | seven bugs that were found once: firing with "no weapon", a whistle without end, settings lost with Quit, tanks inside each other, and more |
 | `sound` | there are effects, they do not clip, and with the volume at 0 there is nothing |
 | `payload` | `payload.sh` with stand-ins for the Pager's commands and services: whatever it stops, it starts again, and nothing else, also when the game crashes, when it is told to stop, or when the Pager refuses its screen |
 | `package` | the zip that `tools/package` makes has the program for the Pager, the data and the licences in it, and nothing else |

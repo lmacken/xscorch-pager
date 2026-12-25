@@ -29,7 +29,7 @@ all of it is in one small zip. 📦
 
 - ☢️ **25 weapons**, from the humble Baby Missile to the Annihilator, with MIRVs, rollers,
   leap frogs, napalm and a Ton of Dirt in between
-- 🛡️ **15 kinds of gear**: shields, force fields, magnets, batteries, fuel to drive away
+- 🛡️ **14 kinds of gear**: shields, force fields, magnets, batteries, fuel to drive away
 - 🤖 **Seven kinds of computer players**, from *Moron* to *Annihilater* (and *Insanity*)
 - 👥 **Up to ten players** on one Pager: pass it around, and nobody sees what you bought
 - ⛰️ **Hills that really go away.** Land falls, tanks fall with it, and it hurts
@@ -155,7 +155,7 @@ There is a lot more to play with:
 | | |
 |---|---|
 | ⚔️ **Battle** | turns, who begins, how deadly the shop is, how big explosions are, how much tanks talk |
-| 🌍 **World** | six kinds of land, the sky, walls, gravity, wind, whether dirt and tanks fall |
+| 🌍 **World** | six kinds of land, the sky, walls, gravity, air and wind |
 | 💰 **Money** | what you begin with, interest, a weapons lottery, how shots are paid |
 | 🤖 **Computers** | whether they go after humans first (rude), how hard they think |
 | 📟 **Pager** | sound, vibration, the aiming line, and everything back to new |
