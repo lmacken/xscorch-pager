@@ -1,0 +1,56 @@
+# Makefile.pager - xscorch for the Hak5 WiFi Pineapple Pager
+#
+#   make -f Makefile.pager CROSS=mipsel-openwrt-linux-musl-      build/pager/xscorch
+#   make -f Makefile.pager CROSS=... HEADLESS=1                  build/headless/xscorch
+#   make -f Makefile.pager HOST=1                                build/host/xscorch
+#   make -f Makefile.pager HOST=1 SANITIZE=address,undefined     build/asan/xscorch
+#
+# HEADLESS is the game without the hardware, which the tests run in an
+# emulator. HOST is that built for the machine this runs on.
+
+ifdef HOST
+  HEADLESS := 1
+  CC := gcc
+  ARCH :=
+  NAME := $(if $(SANITIZE),asan,host)
+  OPT := -O1 -g $(if $(SANITIZE),-fsanitize=$(SANITIZE) -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+else
+  CC := $(CROSS)gcc
+  ARCH := -march=24kec -mtune=24kec -mbranch-likely
+  NAME := $(if $(HEADLESS),headless,pager)
+  OPT := -O2 -fomit-frame-pointer -flto=auto
+endif
+B := build/$(NAME)
+
+CFLAGS := $(OPT) $(ARCH) -std=gnu99 -fgnu89-inline -fno-strict-aliasing -fwrapv -fsigned-char \
+  -ffp-contract=off -ffunction-sections -fdata-sections $(EXTRA)
+WARN := -Wall -Wextra -Wno-missing-field-initializers -Wno-format-truncation \
+  -Wno-stringop-truncation -Wno-sign-compare
+CPPFLAGS := -DPAGER -D_GNU_SOURCE -DVERSION='"0.2.1"' -DHAVE_SYS_TIME_H=1 -DHAVE_SYS_STAT_H=1 \
+  -DHAVE_SYS_TYPES_H=1 -DHAVE_UNISTD_H=1 -DHAVE_STRNLEN=1 -DHAVE_SNPRINTF=1 -DHAVE_VSNPRINTF=1 \
+  -DTIME_WITH_SYS_TIME=1 -DHAVE_GETTIMEOFDAY=1 -I. -Ilibj -Ilibj/jreg -Ilibj/jstr -Isgame -Isai -Isutil -Ipager
+LDFLAGS := $(if $(HOST),,-static) -Wl,--gc-sections
+LIBS := -lm -lpthread
+
+# (not in it: the options of its command line and the help for them, its
+# reader for the settings of old versions, and what nothing calls)
+SRCS := $(filter-out sgame/soptions.c sgame/shelp.c sgame/shelpdata.c sgame/scffileold.c sutil/md5.c \
+    sutil/getopt.c sutil/getopt1.c libj/jstr/str_test.c libj/jstr/str_cgi.c, \
+    $(sort $(wildcard sgame/*.c sai/*.c sutil/*.c libj/jreg/*.c libj/jstr/*.c))) \
+  $(addprefix pager/,pager_main.c pager_gfx.c pager_font.c pager_logo.c pager_window.c pager_input.c \
+    pager_ui.c pager_menu.c pager_shop.c pager_play.c pager_sound.c \
+    $(if $(HEADLESS),pager_headless.c,pager_device.c))
+OBJS := $(SRCS:%.c=$(B)/%.o)
+
+$(B)/xscorch: $(OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+$(B)/%.o: %.c Makefile.pager
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -MMD -c -o $@ $<
+
+clean:
+	rm -rf build
+
+.PHONY: clean
+-include $(OBJS:.o=.d)

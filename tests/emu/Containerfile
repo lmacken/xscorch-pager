@@ -1,0 +1,10 @@
+# What tests/run runs in: Debian with a compiler for this machine, python3,
+# shellcheck, and a qemu that plays the Pager's processor. The compiler for
+# the Pager is not in it: tests/setup puts that into build/openwrt-sdk.
+#
+# Built by tests/setup.
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      make gcc libc6-dev python3 shellcheck qemu-user \
+ && rm -rf /var/lib/apt/lists/*

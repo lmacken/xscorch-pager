@@ -1,0 +1,288 @@
+#!/bin/bash
+# run - the tests: the whole game, without a Pager, in about a minute
+#
+#   tests/run            all of them
+#   tests/run NAME..     only those: battles golden buttons aim monkeys settings
+#                        sound payload package device scripts docs
+#   tests/run --here ..  with this machine's own gcc, make, python3, shellcheck
+#                        and qemu-mipsel, not in the container of tests/setup
+#
+# battles  computers against each other under every kind of setting, the memory
+#          checks watching
+# golden   battles in the program for the Pager (in an emulator) go as they
+#          always did, picture for picture
+# buttons  buttons lead through every menu, the shop, a hand-over between two
+#          players, a turn, and the scores; what is set is there the next time
+# aim      the barrel and the aiming line point where the shell will go; a hit
+#          shakes the Pager
+# monkeys  random buttons, the memory checks watching
+# settings a damaged settings file does no harm
+# sound    there are effects, they do not clip, and off is off
+# payload  payload.sh gives the Pager back what it took, however the game ends
+# package  tools/package: the program, its data and the licences are in the zip
+# device   that very program, in the emulator, with files for its panel, buttons
+#          and motor: it draws, it listens, and stops when it is told to
+# scripts  shellcheck has nothing to say
+# docs     what the READMEs link to is there, and UPSTREAM is complete
+#
+# It needs what tests/setup gets: the compiler for the Pager, or another OpenWrt
+# SDK in PAGER_SDK, and a container.
+#
+# Exit status: 0 all is well; 1 something is not; 2 the tests could not run,
+# which is not a pass.
+#
+# Copyright (C) 2026 Luke Macken. GNU General Public License, version 2 or later.
+R=$(cd "$(dirname "$0")/.." && pwd)
+W=${TEST_DIR:-$R/build/tests}
+SDK=${PAGER_SDK:-$R/build/openwrt-sdk}
+ALL="battles golden buttons aim monkeys settings sound payload package device scripts docs"
+
+if [ "$1" = --here ]; then shift
+elif [ -z "$XSCORCH_TESTS_BOX" ]; then
+    BOX=$(command -v podman || command -v docker) || { echo "tests: it needs podman or docker (or --here)" >&2; exit 2; }
+    IMAGE=xscorch-test:$(sha256sum "$R/tests/emu/Containerfile" | cut -c1-12)
+    "$BOX" image inspect "$IMAGE" >/dev/null 2>&1 || { echo "tests: no container for them yet (tests/setup)" >&2; exit 2; }
+    AS=()   # (podman's root is whoever started it)
+    [[ $BOX == *podman ]] || AS=(--user "$(id -u):$(id -g)")
+    [ -z "$PAGER_SDK" ] || { p=$(realpath "$PAGER_SDK"); AS+=(-e "PAGER_SDK=$p" -v "$p:$p:ro"); }
+    exec "$BOX" run --rm --init --ulimit core=0 --security-opt label=disable "${AS[@]}" \
+        -e XSCORCH_TESTS_BOX=1 -e NEW_GOLDEN -e JOBS -v "$R:$R" -w "$R" "$IMAGE" "$R/tests/run" "$@"
+fi
+CROSS=$(echo "$SDK"/staging_dir/toolchain-mipsel_24kc_*/bin)/mipsel-openwrt-linux-musl-
+QEMU=${QEMU_MIPSEL:-$(command -v qemu-mipsel)}
+: "${JOBS:=$(nproc)}"; [ "$JOBS" -le 10 ] || JOBS=10
+[ -x "${CROSS}gcc" ] || { echo "tests: no compiler for the Pager in $SDK (tests/setup)" >&2; exit 2; }
+[ -n "$QEMU" ] || { echo "tests: no qemu-mipsel" >&2; exit 2; }
+WANT=${*:-$ALL}
+for i in $WANT; do [[ " $ALL " == *" $i "* ]] || { echo "tests: no such test: $i" >&2; exit 2; }; done
+want() { [[ " $WANT " == *" $1 "* ]]; }
+mkdir -p "$W"; rm -f "${W:?}"/*.result "${W:?}"/*.golden "${W:?}"/package.failed
+
+build() { make -s -j"$JOBS" -C "$R/engine" -f Makefile.pager "$@" > "$W/build-$1.log" 2>&1 || { echo "tests: it does not build: $W/build-$1.log" >&2; tail -n 20 "$W/build-$1.log" >&2; exit 2; }; }
+export STAGING_DIR="$SDK/staging_dir"
+BUILDS=()
+build HOST=1 & BUILDS+=($!)
+build SANITIZE=address,undefined HOST=1 & BUILDS+=($!)
+if want golden; then build HEADLESS=1 CROSS="$CROSS" & BUILDS+=($!); fi
+if want package || want device; then
+    PACKAGE_TO="$W/package" PAGER_SDK="$SDK" "$R/tools/package" > "$W/build-package.log" 2>&1 || touch "$W/package.failed" &
+    BUILDS+=($!)
+fi
+for j in "${BUILDS[@]}"; do wait "$j" || exit 2; done
+
+# room DIR - an empty directory with the game's data in it
+room() { rm -rf "${W:?}/$1"; mkdir -p "$W/$1/settings"; ln -s "$R/engine/data" "$W/$1/data"; }
+# game DIR PROGRAM ARGS.. - run it there; what it prints is added to the log
+game() {
+    local d=$W/$1 p=$R/engine/build/$2; shift 2
+    ( cd "$d" && ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 timeout "${LIMIT:-300}" ${EMU:-} "$p" "$@" >> log 2>&1; echo "exit $?" >> log )
+}
+# check NAME WHAT COMMAND.. - and note how it went
+check() {
+    local n=$1 w=$2 why; shift 2
+    if why=$("$@" 2>&1 > /dev/null); then echo "ok    $n: $w"
+    else echo "FAIL  $n: $w${why:+ (${why:0:300})}"; fi >> "$W/$n.result"
+}
+# every run in that log ended well, and nothing had to be said about the memory
+clean() { ! grep -aE "AddressSanitizer|LeakSanitizer|runtime error|Assertion" "$1/log" >&2 && ! grep -a "^exit" "$1/log" | grep -v "exit 0" >&2 && grep -q "^exit 0" "$1/log"; }
+
+battles() {     # FROM - four of them; what differs is who plays, the walls, turns, land, arms and money
+    local s n=battles-$1
+    room $n
+    for s in $(seq $1 $(($1 + 3))); do
+        game $n asan/xscorch --auto --seed $s --seconds 110 --players $((2 + s % 9)) --rounds 6 --walls $((s / 2 % 5)) \
+            --turns $((s % 2)) --arms $((s % 5)) --cash $((s % 4 * 100000)) --blast $((100 + s % 3 * 50)) --fall $((s % 3 * 50)) \
+            --ai "$(for i in 0 1 2 3 4 5 6 7 8 9; do printf '%d,' $((1 + (s * 7 + i * 5) % 9)); done)"
+    done
+    check $n "no memory errors" clean "$W/$n"
+    check $n "every battle goes on to the end" test "$(grep -ac '^end' "$W/$n/log")" = 4
+}
+golden() {      # SEED
+    local n=golden-$1 h
+    room $n
+    EMU="$QEMU -cpu 24KEc" game $n headless/xscorch --auto --seed $1 --seconds 240 --hash 50 --players $((3 + $1 % 5)) \
+        --walls $(($1 % 5)) --turns $(($1 / 2 % 2)) --cash $((100000 + $1 % 3 * 200000)) --ai 4,3,5,2,6,1,7
+    h=$(grep -a '^hash\|^end' "$W/$n/log" | sha256sum | cut -c1-16)
+    check $n "it runs" clean "$W/$n"
+    echo "$1 $h" > "$W/$n.golden"
+    [ -n "$NEW_GOLDEN" ] || check $n "it goes as it always did" grep -qx "$1 $h" "$R/tests/golden"
+}
+D=down:1 G=green:1 U=up:1 X=right:1 B=red:1 P=power:1
+buttons() {
+    local n=buttons d=$W/buttons c=$W/buttons/settings/config
+    room $n
+    # the settings, a page after the other: something is changed on each
+    game $n asan/xscorch --hash -1 --seconds 900 --dumpdir . --type "
+        $D $G .players $D $D $G .one $G .name $U $G $D $X $X $D $X $B $B
+        $D $G .battle $D $D left:1 $B $D $G .world $X $B $D $G .money $X $B $D $G .computers $X $B
+        $D $G .pager left:1 $D $X $D $X .line $B"
+    for i in players one name battle world money computers pager line; do check $n "gets to: $i" test -s "$d/$i.ppm"; done
+    check $n "the settings are kept: the volume" grep -q "volume  *= 2;" "$c"
+    check $n "... the vibration" grep -q "vibration  *= False;" "$c"
+    check $n "... the aiming line" grep -q "aimingLine  *= False;" "$c"
+    check $n "... the arms level" grep -q "armsLevel  *= 3;" "$c"
+    check $n "... and a player's name" grep -q 'playerName  *= "Zou";' "$c"
+    check $n "and are the same after they were read" bash -c "
+        cp '$c' '$d/before'; cd '$d' && '$R/engine/build/asan/xscorch' --seconds 20 --type '$D $D $D $D $D $D $G $B' && diff before settings/config >&2"
+    # two people, one Pager; shopping, a shield, driving, a shot, the scores
+    game $n asan/xscorch --hash -1 --seconds 900 --dumpdir . --seed 7 --play --players 2 --ai 0,0 --cash 400000 --type "
+        .pass $G .shop $G $D $X $P .gear $X $D $D $D $D $D $D $D $D $X $X $X .bought left:1 $B
+        .pass2 $G $B -4 $G -4 .turn $G .weapons $D $G $P .menu $G .shield right:5 up:20 .aimed $B -90 .after $P .menu2 $B
+        $G $G $B -60 $P $U $U $U $U $U $U $G .scores"
+    for i in pass shop gear bought pass2 turn weapons menu shield aimed after menu2 scores; do check $n "gets to: $i" test -s "$d/$i.ppm"; done
+    check $n "shopping costs money" bash -c "! grep -a '\.pass2 ' '$d/log' | grep -q ' 0:[^ ]*\\\$400000,'"
+    check $n "it types all of it" test "$(grep -ac '^typed' "$d/log")" = 2
+    check $n "no memory errors" clean "$d"
+}
+aim() {         # LINE - with the aiming line (1) and without (0)
+    local n=aim-$1 d=$W/aim-$1 i
+    room $n
+    if [ $1 = 0 ]; then game $n asan/xscorch --seconds 90 --type "$D $D $D $D $D $D $G $D $D $X $B"; fi
+    # (the gun turns right, left over the top, and then points at the tank's own feet)
+    game $n asan/xscorch --seed 5 --play --players 4 --ai 0,3,4,1 --cash 100000 --seconds 400 --hash -1 --dumpdir . --vibrate --type "
+        $B $G -20 $X .up right:20 -3 .right right:22 -3 .low left:70 -3 .left down:60 -3 .weak $B -40"
+    for i in up right low left weak; do
+        check $n "the gun points where it is aimed: $i" python3 "$R/tests/check.py" barrel "$d/log" "$d/$i.ppm" $i $1
+    done
+    check $n "it is seen to turn" bash -c "! cmp -s '$d/right.ppm' '$d/low.ppm'"
+    check $n "a shot at oneself hurts" bash -c "grep -a '^typed' '$d/log' | tail -1 | grep -vqE ' 0:[0-9]+,[0-9]+,1000,'"
+    check $n "... and shakes the Pager" grep -aqE '^vibrate [0-9]+ [1-9][0-9]+$' "$d/log"
+    check $n "no memory errors" clean "$d"
+}
+monkeys() {     # SEED
+    local n=monkeys-$1 i
+    room $n
+    for i in 1 2 3; do      # (again with the settings that it left)
+        game $n asan/xscorch --seed $1$i --stay --monkey $1$i --seconds 160 --players $((2 + $1 % 9)) --turns $(($1 % 2)) --ai 0,3,0,5,4,6,2,0,0,8 \
+            $([ $i = 1 ] || echo --play)
+    done
+    check $n "no memory errors" clean "$W/$n"
+}
+settings() {    # FROM - ten of them
+    local n=settings-$1 i c=$W/settings-$1/settings/config
+    room $n
+    game $n asan/xscorch --seconds 5 --type "$D $G $B"
+    cp "$c" "$W/$n/good" || return
+    for i in $(seq $1 $(($1 + 9))); do
+        python3 "$R/tests/check.py" damage "$W/$n/good" $i > "$c"
+        cp "$c" "$W/$n/damaged-$i"
+        LIMIT=60 game $n asan/xscorch --auto --seconds 12
+    done
+    check $n "no memory errors" clean "$W/$n"
+    check $n "it plays with all of them" test "$(grep -ac '^end.* round [1-9]' "$W/$n/log")" = 11
+}
+sound() {
+    local n=sound d=$W/sound v peak rms limited
+    room $n
+    game $n host/xscorch --auto --seed 4 --players 4 --seconds 60 --sndout loud.wav
+    read -r peak rms limited < <(python3 "$R/tests/check.py" wav "$d/loud.wav")
+    check $n "there are effects: peak $peak, rms $rms" test "${peak:-0}" -gt 8000 -a "${rms:-0}" -gt 300
+    check $n "they do not clip" test "${peak:-32767}" -lt 32767 -a "${limited:-999}" -lt 20
+    game $n host/xscorch --seconds 30 --type "$D $D $D $D $D $D $G left:1 left:1 left:1 $B"
+    check $n "it can be switched off" grep -q "volume  *= 0;" "$d/settings/config"
+    game $n host/xscorch --auto --seed 4 --players 4 --seconds 60 --sndout off.wav
+    v=$(python3 "$R/tests/check.py" wav "$d/off.wav")
+    check $n "and is silent then" test "$v" = "0 0 0"
+    check $n "it runs" clean "$d"
+}
+
+# payload HOW - payload.sh with stand-ins for the Pager's commands and services, and
+# for the game. Each writes down that it was called.
+payload() {
+    local n=payload-$1 d=$W/payload-$1 i pid env=() service="LOG WAIT_FOR_INPUT START_SPINNER bluetoothd:stop nginx:stop pineapplepager:stop pineapd:stop game"
+    local first="" back="bluetoothd:start nginx:start pineapplepager:start pineapd:start"
+    rm -rf "${d:?}"; mkdir -p "$d"/{bin,init,home/data,lights/up-led-1}
+    cp "$R/payloads/user/games/xscorch/payload.sh" "$d/home/"; cp "$R"/engine/data/*.def "$d/home/data/"
+    for i in LOG WAIT_FOR_INPUT START_SPINNER ERROR_DIALOG UI_TAKEOVER UI_RELEASE PINEAPPLE_PINEAPD_STOP PINEAPPLE_PINEAPD_RESPAWN; do
+        printf '#!/bin/sh\n{ printf "%%s " %s "$@" | tr "\\n" " "; echo; } >> "%s"\n' $i "$d/calls" > "$d/bin/$i"
+    done
+    [ $1 != refused ] || echo 'exit 1' >> "$d/bin/UI_TAKEOVER"
+    printf '#!/bin/sh\necho 7\n' > "$d/bin/uci"
+    # (php8-fpm is not running before the game, so it may not be after it)
+    for i in bluetoothd nginx php8-fpm pineapplepager pineapd; do
+        printf '#!/bin/sh\n[ "$1" = running ] && exit %s\necho "%s:$1" >> "%s"\n' $([ $i = php8-fpm ] && echo 1 || echo 0) $i "$d/calls" > "$d/init/$i"
+    done
+    printf '#!/bin/sh\necho "game $*" >> "%s"\necho 0 > "%s"\n%s\necho "last words"\nexit %s\n' "$d/calls" "$d/lights/up-led-1/brightness" \
+        "$([ $1 = stopped ] && echo 'sleep 3')" $([ $1 = crash ] && echo 3 || echo 0) > "$d/home/xscorch"
+    echo 5 > "$d/lights/up-led-1/brightness"; echo 3 > "$d/backlight"
+    chmod +x "$d"/bin/* "$d"/init/* "$d/home/xscorch"
+    case $1 in
+    ui)      env=(TAKEOVER=ui); first="LOG WAIT_FOR_INPUT bluetoothd:stop UI_TAKEOVER PINEAPPLE_PINEAPD_STOP game PINEAPPLE_PINEAPD_RESPAWN UI_RELEASE"; back="bluetoothd:start" ;;
+    refused) env=(TAKEOVER=ui); first="LOG WAIT_FOR_INPUT bluetoothd:stop UI_TAKEOVER php8-fpm:stop nginx:stop pineapplepager:stop pineapd:stop game" ;;
+    nodata)  rm "$d/home/data/weapons.def"; first="LOG ERROR_DIALOG"; back= ;;
+    fps)     touch "$d/home/fpslog"; first=${service/nginx/php8-fpm:stop nginx} ;;
+    *)       first=${service/nginx/php8-fpm:stop nginx} ;;
+    esac
+    env -u TAKEOVER "${env[@]}" PATH="$d/bin:$PATH" _PAYLOAD_HOME="$d/home" INITD="$d/init" LIGHTS="$d/lights" BACKLIGHT="$d/backlight" TMPDIR="$d" \
+        bash "$d/home/payload.sh" > "$d/log" 2>&1 &
+    pid=$!
+    if [ $1 = stopped ]; then sleep 2; kill -TERM $pid; fi
+    wait $pid; i=$?; sleep .5
+    awk '{ print $1 }' "$d/calls" > "$d/names"
+    check $n "what it does, in this order: $first" bash -c "[ \"\$(head -n $(wc -w <<<"$first") '$d/names' | xargs)\" = '$first' ]"
+    [ $1 = nodata ] || check $n "the lights and the screen are as they were" test "$(cat "$d/lights/up-led-1/brightness") $(cat "$d/backlight")" = "5 7"
+    check $n "each service that ran does again, and no other" bash -c "[ \"\$(grep ':start' '$d/calls' | sort | xargs)\" = \"\$(tr ' ' '\n' <<<'$back' | sort | xargs)\" ]"
+    case $1 in
+    crash)   check $n "it says what the game said last" grep -q "LOG red xscorch stopped (exit 3): last words" "$d/calls" ;;
+    nodata)  check $n "it says so" grep -q "ERROR_DIALOG xscorch: the game's data" "$d/calls"; check $n "it ends with an error" test $i = 1 ;;
+    fps)     check $n "it asks for the speed" grep -q "^game --fpslog " "$d/calls" ;;
+    esac
+}
+package() {
+    check package "tools/package makes it" test ! -e "$W/package.failed"
+    check package "the zip has what it should in it, and nothing else" python3 - "$W/package/xscorch-pager.zip" "$R" <<'P'
+import sys, zipfile
+from pathlib import Path
+z, root = zipfile.ZipFile(sys.argv[1]), Path(sys.argv[2])
+same = {"payload.sh": "payloads/user/games/xscorch/payload.sh", "COPYING": "engine/COPYING", "MUSL.TXT": "engine/pager/MUSL.TXT",
+        **{f"data/{n}.def": f"engine/data/{n}.def" for n in ("accessories", "profiles", "scorings", "weapons")}}
+have = {n.removeprefix("xscorch/") for n in z.namelist()}
+if have != set(same) | {"NOTICE.txt", "xscorch"}: sys.exit(f"it has {sorted(have)}")
+for n, of in same.items():
+    if z.read("xscorch/" + n) != (root / of).read_bytes(): sys.exit(f"{n} is another")
+if not z.read("xscorch/NOTICE.txt").decode().startswith((root / "NOTICE.txt").read_text()): sys.exit("NOTICE.txt is another")
+elf = z.read("xscorch/xscorch")
+if elf[:6] != b"\x7fELF\x01\x01" or elf[18:20] != b"\x08\x00": sys.exit("not a program for the Pager's processor")
+if b"/ld-musl" in elf: sys.exit("it needs a library")
+for n in ("xscorch", "payload.sh"):
+    if not z.getinfo("xscorch/" + n).external_attr >> 16 & 0o100: sys.exit(f"{n} cannot be run")
+P
+}
+device() {
+    local d=$W/device e
+    room device; cp "$W/package/package/xscorch/xscorch" "$d/"; mkfifo "$d/buttons"
+    head -c 213120 /dev/zero > "$d/panel"; echo 0 > "$d/motor"
+    ( cd "$d" && exec "$QEMU" -cpu 24KEc ./xscorch --fb panel --input buttons --pcm /dev/null --vibrator motor --fpslog fps > log 2>&1 ) &
+    e=$!
+    for _ in $(seq 60); do sleep .5; [ "$(wc -l < "$d/fps" 2>/dev/null || echo 0)" -ge 3 ] && break; done
+    cp "$d/panel" "$d/title"
+    check device "it draws the title" bash -c "[ \$(tr -d '\\0' < '$d/title' | wc -c) -gt 40000 ]"
+    timeout 20 python3 "$R/tests/check.py" press "$d/buttons" green green green red red
+    sleep 3; cp "$d/panel" "$d/battle"
+    check device "buttons lead to a battle" grep -qE "state 1[0-9a-f]+ round 1/5" "$d/fps"
+    check device "which is drawn" bash -c "! cmp -s '$d/title' '$d/battle' && [ \$(tr -d '\\0' < '$d/battle' | wc -c) -gt 40000 ]"
+    check device "it is running" kill -0 $e
+    kill -TERM $e; wait $e; e=$?
+    check device "it stops when it is told to" test $e = 143 -o $e = 0
+}
+scripts() {
+    check scripts "shellcheck has nothing to say" bash -c "shellcheck -S warning '$R/payloads/user/games/xscorch/payload.sh' '$R/tools/package' '$R/tests/setup' >&2"
+}
+docs() { check docs "what the READMEs link to is there, and UPSTREAM is complete" python3 "$R/tests/check.py" docs "$R"; }
+
+export -f room game check clean battles golden buttons aim monkeys settings sound payload package device scripts docs
+export R W QEMU D G U X B P
+{
+    want golden && printf 'golden %d\n' 1 2 3 4 5 6 7 8
+    want buttons && echo buttons
+    want aim && printf 'aim %d\n' 1 0
+    want battles && printf 'battles %d\n' $(seq 1 4 32)
+    want monkeys && printf 'monkeys %d\n' $(seq 1 12)
+    want settings && printf 'settings %d\n' 0 10 20 30
+    want payload && printf 'payload %s\n' service ui refused crash stopped nodata fps
+    for i in sound package device scripts docs; do want $i && echo $i; done
+} | xargs -P "$JOBS" -d '\n' -I{} bash -c '{}'
+[ -z "$NEW_GOLDEN" ] || cat "$W"/golden-?.golden > "$R/tests/golden"
+cat "$W"/*.result
+echo "$(cat "$W"/*.result | grep -c '^ok') checks are well, $(cat "$W"/*.result | grep -c '^FAIL') are not"
+! grep -q "^FAIL" "$W"/*.result

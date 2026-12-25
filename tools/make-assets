@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""make-assets - the font and the title picture, as C
+
+    tools/make-assets FONTDIR
+
+FONTDIR has 6x10.bdf, 8x13B.bdf and 10x20.bdf of X.Org's font-misc-misc ("Public
+domain font. Share and enjoy."). The title is xscorch's own logo,
+engine/img/xscorch-logo.xpm. What this writes is kept in the repository
+(engine/pager/pager_font.c, pager_logo.c), so nobody has to run it to build.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "engine" / "pager"
+
+FONTS = [("small", "6x10"), ("normal", "8x13B"), ("big", "10x20")]
+
+
+def bdf(path):
+    """the glyphs of ASCII and the degree sign, each a list of rows"""
+    text = path.read_text(encoding="latin-1")
+    w, h, _, descent = map(int, re.search(r"^FONTBOUNDINGBOX (\S+) (\S+) (\S+) (\S+)", text, re.M).groups())
+    glyphs = {}
+    for m in re.finditer(r"^STARTCHAR.*?^ENDCHAR", text, re.M | re.S):
+        g = m.group(0)
+        code = int(re.search(r"^ENCODING (-?\d+)", g, re.M).group(1))
+        gw, gh, gx, gy = map(int, re.search(r"^BBX (\S+) (\S+) (\S+) (\S+)", g, re.M).groups())
+        rows = [0] * h
+        top = h + descent - gy - gh
+        for i, line in enumerate(g.split("BITMAP\n")[1].split("\n")[:gh]):
+            bits = int(line, 16) >> (len(line) * 4 - gw)
+            if 0 <= top + i < h:
+                rows[top + i] = bits << (w - gw - gx) if w >= gw + gx else bits >> (gw + gx - w)
+        glyphs[code] = rows
+    return w, h, glyphs
+
+
+def fonts(where):
+    out = ["// pager_font.c - made by tools/make-assets: do not edit",
+           "//",
+           "// From X.Org's font-misc-misc: \"Public domain font.  Share and enjoy.\"",
+           "// ASCII from the space on, and after ~ the degree sign.",
+           "", '#include "pager_gfx.h"', ""]
+    for name, file in FONTS:
+        w, h, glyphs = bdf(where / (file + ".bdf"))
+        codes = list(range(32, 127)) + [176]
+        out.append(f"static const uint16_t rows_{name}[{len(codes)} * {h}] = {{")
+        for c in codes:
+            out.append("\t" + ", ".join(f"0x{r:x}" for r in glyphs[c]) + ",")
+        out += ["};", f"const struct font font_{name} = {{ {w}, {h}, rows_{name} }};", ""]
+    (OUT / "pager_font.c").write_text("\n".join(out))
+
+
+def logo():
+    lines = re.findall(r'"([^"\n]*)"', (ROOT / "engine/img/xscorch-logo.xpm").read_text(encoding="latin-1"))
+    w, h, colours, per = map(int, lines[0].split())
+    assert per == 1
+    pal, index = [], {}
+    for line in lines[1:1 + colours]:
+        v = line.split()[-1]
+        rgb = 0 if v == "None" else int(v[1:], 16)
+        index[line[0]] = len(pal)
+        pal.append((rgb >> 19 & 31) << 11 | (rgb >> 10 & 63) << 5 | (rgb >> 3 & 31))
+    rows = lines[1 + colours:1 + colours + h]
+    assert len(rows) == h and all(len(r) == w for r in rows)
+    out = ["// pager_logo.c - made by tools/make-assets: do not edit",
+           "//",
+           "// xscorch's own title picture, by its authors (engine/img/xscorch-logo.xpm):",
+           "// GNU General Public License version 2 only; see COPYING.",
+           "", '#include "pager_gfx.h"', "",
+           f"const uint16_t logo_palette[{len(pal)}] = {{",
+           "\t" + ", ".join(f"0x{p:04x}" for p in pal), "};",
+           "// columns, from the left, each read from the bottom up",
+           f"const uint8_t logo_pixels[LOGO_W][LOGO_H] = {{"]
+    assert (w, h) == (310, 210)
+    for x in range(w):
+        out.append("\t{" + ",".join(str(index[rows[y][x]]) for y in range(h - 1, -1, -1)) + "},")
+    out += ["};", ""]
+    (OUT / "pager_logo.c").write_text("\n".join(out))
+
+
+fonts(Path(sys.argv[1]))
+logo()

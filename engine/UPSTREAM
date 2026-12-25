@@ -1,0 +1,50 @@
+Where the source in this directory comes from:
+
+all but pager    xscorch 0.2.1 (http://www.xscorch.org), from the archive that Debian
+                 has: https://deb.debian.org/debian/pool/main/x/xscorch/xscorch_0.2.1.orig.tar.gz
+                 sha256 a315f7001a020c6b8f644db1c1dc56ccfbb9e3efcbf12c41ac9eb4e5e75cb5f7
+pager            written for the Pager. pager_font.c has letters of X.Org's fonts in it,
+                 and pager_logo.c is xscorch's own logo (tools/make-assets).
+
+These files were changed, and say so at their top:
+
+xscorch.h              made from xscorch.h.in; the size of the field, where the files are
+libj/libj.h            made from libj.h.in
+libj/jreg/regio.c      a block of settings that does not fit where it is was never freed
+libj/jstr/str_trim.c   memmove, where source and destination overlap (as in Debian)
+sai/saitraj.c          computers take lower paths, which stay in the picture
+sai/saiint.h           the same
+sgame/scffile.c        settings are beside the program; the Pager's; what is read is checked
+sgame/scolor.c         the seed comes from the port
+sgame/sconfig.c        the port's defaults; no command line; computers may play alone
+sgame/seconomy.c       debts can be forgiven; bonuses with less than $100000 to begin with
+sgame/seconomy.h       the same
+sgame/sexplosion.c     damage is measured from a tank's body; leaks; the end of an explosion
+sgame/sexplosion.h     smaller steps
+sgame/sgame.c          the port's clock
+sgame/sland.h          dirt falls in smaller steps
+sgame/slscape.c        a random land is never "none"; it links (as in Debian)
+sgame/slscape.h        the same
+sgame/sphoenix.c       spiders scatter as far as explosions are scaled
+sgame/sphoenix.h       lower arcs for what comes out of a shell
+sgame/sphysics.c       a limit for what a spring wall adds, without which the game hung
+sgame/sphysics.h       twice as many steps a second; no debug messages
+sgame/splayer.c        the port hears of damage
+sgame/splayer.h        tanks fall in smaller steps
+sgame/sshield.c        the port hears of hits
+sgame/sshield.h        magnetic shields reach less far
+sgame/sstate.c         no network; what explodes at once is seen at once
+sgame/sstate.h         twice as many steps a second
+sgame/sweapon.c        the port hears of shots; less napalm; a leak
+sutil/shashlist.c      the table of a new list was not empty
+sutil/srand.c          the seed comes from the port
+
+These were left out: the windows (sgtk, sconsole), the network (snet), the sounds
+(snd), xscorch.c, the manual, what configures and builds it, and AUTHORS, which asks
+that the addresses in it are not put on web pages (../NOTICE.txt has the names).
+
+To see every change:
+
+    curl -LO https://deb.debian.org/debian/pool/main/x/xscorch/xscorch_0.2.1.orig.tar.gz
+    tar xzf xscorch_0.2.1.orig.tar.gz
+    diff -ru xscorch-0.2.1 engine

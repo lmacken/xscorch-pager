@@ -1,0 +1,34 @@
+xscorch for the Hak5 WiFi Pineapple Pager
+
+A port made by a fan, for nothing. WiFi Pineapple is a trademark of its owner,
+who has nothing to do with it. There is NO WARRANTY, to the extent the law
+permits: see COPYING.
+
+What is in it, and under which terms:
+
+xscorch 0.2.1, the game and its data (http://www.xscorch.org)
+  Copyright (C) 2000-2009 Jacob Luna Lundberg
+  Copyright (C) 2000-2004 Justin David Smith
+  GNU General Public License, version 2 ONLY (COPYING)
+with work by
+  Matti Hänninen, the generation of land, Copyright (C) 2000, version 2 or later
+  Jason House, shields, wedges, the economy file, Copyright (C) 2003
+  Jake Post, plasma fractals and debugging, Copyright (C) 2000-2003
+  Nickolai Zeldovich, random places for the players, Copyright (C) 2000
+xscorch was inspired by Scorched Earth, the DOS game by Wendell Hicken. It has
+no code or data of it, and he has nothing to do with it either.
+
+Two of the corrections in it are after those of Yann Dirson and Reiner Herrmann
+in Debian's package of xscorch.
+
+The part for the Pager, and the changes for it
+  Copyright (C) 2026 Luke Macken
+  GNU General Public License, version 2 (COPYING)
+The letters: the fonts 6x10, 8x13B and 10x20 of the X.Org project
+(font-misc-misc 1.1.3)
+  "Public domain font. Share and enjoy."
+musl, the C library (in the built program)
+  Copyright (C) 2005-2020 Rich Felker, et al.
+  MIT License, and others for parts of it (MUSL.TXT)
+
+The source of all this is at https://github.com/lmacken/xscorch-pager

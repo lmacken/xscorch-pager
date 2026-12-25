@@ -1,0 +1,86 @@
+# The tests (tests/README.md) on every push to main and every pull request:
+# battles, menus and random buttons under the sanitizers, the program for the
+# Pager in an emulator of its processor, the payload, the package.
+#
+# What a runner fetches, and keeps between runs:
+#   the Pager's compiler    400 MB, out of OpenWrt's container (tests/setup)
+#   the tests' container    (tests/emu/Containerfile)
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the compiler
+        uses: actions/cache@v6
+        with:
+          path: build/openwrt-sdk
+          key: compiler-${{ hashFiles('tests/setup') }}
+
+      - name: Cache the container
+        uses: actions/cache@v6
+        with:
+          path: build/xscorch-test.tar
+          key: box-${{ hashFiles('tests/emu/Containerfile') }}
+
+      - name: The compiler and the container
+        run: |
+          [ ! -f build/xscorch-test.tar ] || podman load -q -i build/xscorch-test.tar
+          tests/setup
+          [ -f build/xscorch-test.tar ] ||
+            podman save -q -o build/xscorch-test.tar "$(podman images --format '{{.Repository}}:{{.Tag}}' | grep -m1 xscorch-test:)"
+
+      - name: Tests
+        run: |
+          set -o pipefail
+          tests/run 2>&1 | tee build/tests.log
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f build/tests.log ] || exit 0
+          {
+            echo '```'
+            grep -v '^ok ' build/tests.log | tail -n 100
+            grep '^ok ' build/tests.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The zip for the Pager
+        uses: actions/upload-artifact@v7
+        with:
+          name: xscorch-pager
+          path: build/tests/package/xscorch-pager.zip
+          retention-days: 14
+
+      - name: What the game printed, and the pictures
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs
+          path: |
+            build/tests.log
+            build/tests/*.log
+            build/tests/*/log
+            build/tests/*/calls
+            build/tests/*/*.ppm
+          retention-days: 14
+          if-no-files-found: ignore

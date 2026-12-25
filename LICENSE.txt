@@ -1,0 +1,16 @@
+What is in this repository, and under which terms:
+
+  engine/COPYING                 The GNU General Public License, version 2. xscorch
+                                 (engine, with its data) is under version 2 ONLY,
+                                 and so is the program that is built here. What was
+                                 written for the Pager, with the payload, the tests
+                                 and the tools, may also be used by itself under
+                                 any later version.
+
+  engine/pager/MUSL.TXT          The MIT licence of musl, the C library that is
+                                 in the built program.
+
+  img/                           The pictures show the game, and are under the
+                                 same terms as the game.
+
+  NOTICE.txt                     Everybody whose work is in this, and the terms.
